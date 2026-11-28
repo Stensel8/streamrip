@@ -18,7 +18,7 @@ A rebuilt web interface, an easier Qobuz login, and fewer requests to the servic
 - feat: download Tidal mixes and Qobuz favorites by their link
 - feat: FLAC files are checked against their MD5 after downloading
 - feat: new folder name keys, such as `{label}` and `{genre}`
-- fix: fewer requests to Qobuz, and streamrip tells every service its own name instead of posing as a browser
+- fix: fewer requests to Qobuz, at a gentler pace, and streamrip tells every service its own name instead of posing as a browser
 - fix: the Accounts page only checks logins when you press Check, and asks you
   to wait if you press it too often
 - fix: clearer previews and messages, also when Qobuz blocks an account
