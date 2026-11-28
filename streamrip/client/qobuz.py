@@ -308,10 +308,9 @@ class QobuzClient(Client):
         if media_type in {"artist", "label"}:
             return await self._with_all_albums(media_type, item_id)
 
+        # The app id goes in a header (X-App-Id), as the web player sends it.
         params = {
-            "app_id": str(self.config.app_id),
             f"{media_type}_id": item_id,
-            # Do these matter?
             "limit": 500,
             "offset": 0,
         }
@@ -391,7 +390,6 @@ class QobuzClient(Client):
         """An artist or label with its whole catalog, fetched 500 albums at a time."""
         epoint = f"{media_type}/get"
         params = {
-            "app_id": str(self.config.app_id),
             f"{media_type}_id": item_id,
             "limit": 500,
             "offset": 0,
