@@ -239,6 +239,8 @@ class RequestClient:
     _pacing_state_loaded: bool = False
     # tries of an API request that is worth another attempt
     api_attempts: int = MAX_API_ATTEMPTS
+    # The service's own track limits (_limit) where Tidal's are too many for it.
+    limits: frozendict[str, int] = frozendict()
 
     @staticmethod
     def get_rate_limiter(
@@ -259,10 +261,10 @@ class RequestClient:
         return self
 
     def _limit(self, name: str, default: int) -> int:
-        """The service's own `name` from its section ([tidal], ...), else
-        `default`: streamrip's number, measured on Tidal."""
+        """The service's own `name` from its section ([tidal], ...), else the
+        client's `limits`, else `default`: streamrip's number, measured on Tidal."""
         value = getattr(getattr(self, "config", None), name, None)
-        return default if value is None else value
+        return self.limits.get(name, default) if value is None else value
 
     # The track limits of a service's section are one at least: 0 held back
     # every track for good, or failed outright.

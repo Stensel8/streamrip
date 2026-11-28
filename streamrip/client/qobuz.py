@@ -146,6 +146,15 @@ class QobuzClient(Client):
 
     source = "qobuz"
     max_quality = 4
+    # Qobuz blocks without a 429 first. A listener skipping through albums got
+    # to 16 tracks in 11 minutes (2026-11-28), about 90 an hour: full speed
+    # warns there, and the paces stay under it.
+    limits = frozendict(
+        max_tracks_per_hour=90,
+        medium_tracks_per_hour=75,
+        slow_tracks_per_hour=50,
+        full_speed_tracks=60,
+    )
 
     def __init__(self, config: Config):
         super().__init__(config)

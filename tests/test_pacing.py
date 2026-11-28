@@ -50,7 +50,7 @@ def paced(monkeypatch):
     # A draw far above the cap, so the cap is what every gap comes out at.
     huge = SimpleNamespace(lognormvariate=lambda mu, sigma: 10_000.0)
     monkeypatch.setattr(client_module, "random", huge)
-    client = QobuzClient(Config.defaults())
+    client = TidalClient(Config.defaults())
     client.pace("slow", 0)
     return client, clock
 
@@ -63,7 +63,7 @@ def runs(paced, tmp_path, monkeypatch):
     state = tmp_path / "pacing.json"
 
     def run(pace="slow", planned=0):
-        client = QobuzClient(Config.defaults())
+        client = TidalClient(Config.defaults())
         monkeypatch.setattr(client, "_pacing_state_path", lambda: state)
         client.pace(pace, planned)
         return client

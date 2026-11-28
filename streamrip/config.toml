@@ -56,6 +56,7 @@ requests_per_minute = 35
 # A service's own section can also set its limits: requests_per_minute,
 # slow_tracks_per_hour (80), medium_tracks_per_hour (150), max_tracks_per_hour
 # (175, where full speed warns) and full_speed_tracks (100, for "auto").
+# Qobuz's own are lower: 50, 75, 90 and 60.
 
 # -- Connection --
 

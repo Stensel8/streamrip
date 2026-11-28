@@ -538,3 +538,10 @@ async def test_a_closed_login_window_stops_the_wait(browser_flow):
     page.is_closed.return_value = True
     with pytest.raises(capture.QobuzTokenCaptureError, match="closed"):
         await capture.capture_qobuz_auth_token_via_browser()
+
+
+def test_qobuz_keeps_a_pace_of_its_own_unless_the_config_says():
+    config = Config.defaults()
+    assert QobuzClient(config)._line() == 90  # under Tidal's 175
+    config.session.qobuz.max_tracks_per_hour = 120
+    assert QobuzClient(config)._line() == 120
