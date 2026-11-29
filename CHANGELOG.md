@@ -3,6 +3,11 @@
 All notable changes in this fork of [nathom/streamrip](https://github.com/nathom/streamrip). Numbers can refer to
 upstream issues and pull requests.
 
+## Unreleased
+
+- feat: YouTube links, of a video, a playlist or an album: each track comes from the first `[lastfm]` source that has it, else from YouTube itself
+- fix: a track of a list is no longer taken for another song whose title only shares its brackets, like two karaoke tracks
+
 ## 2.8.3
 
 A rebuilt web interface, an easier Qobuz login, and fewer requests to the services.
