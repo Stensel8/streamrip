@@ -752,6 +752,41 @@ class PendingTrack(Pending):
 
 
 @dataclass(slots=True)
+class Single(Track):
+    """A track on its own (PendingSingle). Like an album's tracks it asks for
+    its file and its cover only when it is downloaded: a preview of it asks
+    the service for no file, makes no folder and counts for no pace."""
+
+    # Its id as asked for, and where its cover goes: the album's folder, or
+    # the one that singles share.
+    id: str = ""
+    cover_folder: Path = Path()
+    shared_folder: bool = False
+
+    async def rip(self):
+        """Its file and cover first, then as any track. A source without a
+        file for it, or a cover that fails, keeps it for `streamrip repair`
+        (fetch_downloadable says why)."""
+        try:
+            self.cover_folder.mkdir(parents=True, exist_ok=True)
+            (self.cover_path, _), self.downloadable = await asyncio.gather(
+                download_artwork(
+                    self.client.session,
+                    self.cover_folder,
+                    self.meta.album.covers,
+                    self.config.session.artwork,
+                    shared_folder=self.shared_folder,
+                ),
+                fetch_downloadable(self.client, self.config, self.db, self.id),
+            )
+        except Exception:
+            self.db.set_failed(self.client.source, "track", self.id)
+            raise
+        if self.downloadable is not None:
+            await Track.rip(self)
+
+
+@dataclass(slots=True)
 class PendingSingle(PendingItem):
     """A track downloaded on its own, which brings its album's metadata and
     cover with it.
@@ -759,8 +794,8 @@ class PendingSingle(PendingItem):
 
     is_track = True
 
-    async def resolve(self) -> Track | None:
-        """Fetch this single's metadata, album info, and cover, into a Track."""
+    async def resolve(self) -> Single | None:
+        """This single's metadata, and where it goes."""
         meta = await fetch_track_meta(self.client, self.db, self.id)
         if meta is None:
             return None
@@ -770,38 +805,25 @@ class PendingSingle(PendingItem):
             c.filepaths.add_singles_to_folder and c.downloads.create_album_folder
         )
         if in_album_folder:
-            folder = album_folder(self.config, self.client.source, album)
+            cover_folder = album_folder(self.config, self.client.source, album)
         else:
-            folder = Path(c.downloads.folder)
-        folder.mkdir(parents=True, exist_ok=True)
-
-        (cover_path, _), downloadable = await asyncio.gather(
-            download_artwork(
-                self.client.session,
-                folder,
-                album.covers,
-                c.artwork,
-                shared_folder=not in_album_folder,
-            ),
-            fetch_downloadable(self.client, self.config, self.db, self.id),
-        )
-        if downloadable is None:
-            return None
-
+            cover_folder = Path(c.downloads.folder)
         # As in an album download, a track of a multi-disc album goes in its
         # disc's subfolder (`streamrip repair` downloads singles too). Only
         # when it's in the album's folder, not as a bare "Disc N" in the root.
+        folder = cover_folder
         if in_album_folder and c.downloads.disc_subdirectories and album.disctotal > 1:
             folder = folder / f"Disc {meta.discnumber}"
-            folder.mkdir(parents=True, exist_ok=True)
-
-        return Track(
+        return Single(
             meta,
-            downloadable,
+            None,
             self.config,
             folder,
-            cover_path,
+            None,
             self.db,
             self.client,
             is_single=True,
+            id=self.id,
+            cover_folder=cover_folder,
+            shared_folder=not in_album_folder,
         )

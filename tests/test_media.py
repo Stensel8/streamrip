@@ -1,6 +1,7 @@
 """Tracks, albums, artists, labels and playlists: resolving and downloading them."""
 
 import asyncio
+import contextlib
 import json
 import shutil
 import subprocess
@@ -26,7 +27,7 @@ from streamrip.media import youtube as youtube_module
 from streamrip.media.album import Album, PendingAlbum
 from streamrip.media.artist import Artist, Label, announce
 from streamrip.media.csv_playlist import PendingCsvPlaylist, read_tracks
-from streamrip.media.media import filter_prefer_explicit, resolve_or_none
+from streamrip.media.media import filter_prefer_explicit
 from streamrip.media.playlist import (
     PendingLastfmPlaylist,
     PendingPlaylist,
@@ -202,7 +203,7 @@ async def test_an_invalid_disc_number_fails_the_track_before_any_file_is_made(
 
 @pytest.mark.parametrize("discnumber", [2, None])
 async def test_a_multi_disc_track_downloads_into_its_disc_folder(
-    pending_disc_track, discnumber
+    pending_disc_track, discnumber, monkeypatch
 ):
     pending, resp, _ = pending_disc_track
     if discnumber is None:
@@ -214,8 +215,8 @@ async def test_a_multi_disc_track_downloads_into_its_disc_folder(
     expected = album_folder(pending.config, "qobuz", track.meta.album) / (
         f"Disc {discnumber or 1}"
     )
-    await track.preprocess()
-    await track.download()
+    monkeypatch.setattr(Track, "postprocess", AsyncMock())  # no tags, no lyrics
+    await track.rip()
 
     assert track.download_path.parent == expected
     assert track.download_path.read_bytes() == Path(FIXTURES["flac"]).read_bytes()
@@ -235,7 +236,7 @@ async def test_a_single_without_a_disc_folder_when_album_folders_are_off(
 
 @pytest.mark.parametrize("pending_disc_track", ["single"], indirect=True)
 @pytest.mark.parametrize("failure", ["not streamable", "disk full"])
-async def test_a_track_that_fails_while_resolving_is_kept_for_repair(
+async def test_a_single_that_fails_to_be_fetched_is_kept_for_repair(
     pending_disc_track, failure
 ):
     pending, _, artwork = pending_disc_track
@@ -244,8 +245,24 @@ async def test_a_track_that_fails_while_resolving_is_kept_for_repair(
     else:
         artwork.side_effect = OSError("disk full")
 
-    assert await resolve_or_none(pending) is None
+    with contextlib.suppress(OSError):
+        await (await pending.resolve()).rip()
     pending.db.set_failed.assert_called_once_with("qobuz", "track", pending.id)
+
+
+@pytest.mark.parametrize("pending_disc_track", ["single"], indirect=True)
+async def test_a_single_is_only_looked_up_until_it_is_downloaded(
+    pending_disc_track, tmp_path
+):
+    # A preview: no file asked for, no pace counted, no folder or cover made.
+    pending, _, artwork = pending_disc_track
+
+    assert (await pending.resolve()).meta.title
+
+    pending.client.get_downloadable.assert_not_awaited()
+    pending.client.before_track.assert_not_awaited()
+    artwork.assert_not_awaited()
+    assert not (tmp_path / "downloads").exists()
 
 
 @pytest.mark.parametrize("phase", ["preprocess", "postprocess"])
