@@ -7,6 +7,7 @@ upstream issues and pull requests.
 
 - feat: YouTube links, of a video, a playlist or an album: each track comes from the first `[lastfm]` source that has it, else from YouTube itself
 - fix: a track of a list is no longer taken for another song whose title only shares its brackets, like two karaoke tracks
+- fix: a preview of a single track only looks it up: it asks for no file, makes no folder or cover, and counts for no pace
 
 ## 2.8.3
 
