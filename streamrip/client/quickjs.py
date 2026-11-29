@@ -91,7 +91,9 @@ def _fetch(url: str, sha256: str, path: Path, verify_ssl: bool):
     """`url` at `path`, all of it or nothing, if it is the file the pin says;
     an earlier version goes."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    part = Path(tempfile.mkstemp(dir=path.parent, prefix="__qjs_")[1])
+    handle, name = tempfile.mkstemp(dir=path.parent, prefix="__qjs_")
+    os.close(handle)  # Windows moves no file that is still open
+    part = Path(name)
     try:
         digest = hashlib.sha256()
         with (
