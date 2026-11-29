@@ -5,6 +5,7 @@ upstream issues and pull requests.
 
 ## Unreleased
 
+- feat: streamrip brings the JavaScript runtime yt-dlp reads YouTube with, QuickJS-ng (2.5 MB): Deno or Node.js is no longer needed, but still taken where installed, as it is faster
 - feat: YouTube links, of a video, a playlist or an album: each track comes from the first `[lastfm]` source that has it, else from YouTube itself
 - fix: a track of a list is no longer taken for another song whose title only shares its brackets, like two karaoke tracks
 - fix: a preview of a single track only looks it up: it asks for no file, makes no folder or cover, and counts for no pace
