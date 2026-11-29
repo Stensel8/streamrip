@@ -230,3 +230,17 @@ async def test_interpreter_fetch_errors_close_the_public_session(status, error):
     ):
         await QobuzInterpreterURL.extract_interpreter_url(INTERPRETER)
     assert sessions[0].closed
+
+
+@pytest.mark.parametrize(
+    ("url", "kind", "item_id"),
+    [
+        ("https://www.youtube.com/watch?v=b0nkcbbSr0M&t=4s", "video", "b0nkcbbSr0M"),
+        ("https://youtu.be/b0nkcbbSr0M?si=x", "video", "b0nkcbbSr0M"),
+        ("https://music.youtube.com/playlist?list=OLAK5uy_x", "playlist", "OLAK5uy_x"),
+        ("https://music.youtube.com/browse/MPREb_x", "album", "MPREb_x"),
+    ],
+)
+async def test_a_youtube_link_is_a_video_a_playlist_or_an_album(url, kind, item_id):
+    pending = await parse_url(url).into_pending(MagicMock(), MagicMock(), MagicMock())
+    assert (pending.kind, pending.id) == (kind, item_id)

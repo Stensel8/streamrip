@@ -375,6 +375,26 @@ class AlbumMetadata:
         )
 
     @classmethod
+    def from_youtube(cls, resp: dict) -> AlbumMetadata:
+        """A YouTube video's album: YouTube Music's, or the video as a single
+        (YouTubeClient.get_metadata)."""
+        covers = Covers()
+        if resp.get("cover"):
+            covers.set_cover_url("large", resp["cover"])
+        artists = resp["artists"]
+        return cls(
+            AlbumInfo(id=resp["id"], quality=0, container=resp["container"]),
+            resp["album"] or resp["title"],
+            ", ".join(artists) or "Unknown Artist",
+            _year(resp["date"]),
+            genre=[],
+            covers=covers,
+            tracktotal=1,
+            date=resp["date"],
+            albumartists=artists or None,
+        )
+
+    @classmethod
     def from_tidal(cls, resp: dict) -> AlbumMetadata | None:
         """None if the album can't be streamed."""
         if not resp.get("allowStreaming"):
@@ -460,6 +480,8 @@ class AlbumMetadata:
             return cls.from_spotify(
                 resp["album"] | {"_disc_number": resp.get("disc_number")}
             )
+        if source == "youtube":
+            return cls.from_youtube(resp)
         raise ValueError(f"Invalid source {source}")
 
     @classmethod

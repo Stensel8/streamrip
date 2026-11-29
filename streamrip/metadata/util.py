@@ -3,7 +3,7 @@ import html
 import re
 from collections import Counter
 
-SOURCES = frozenset({"qobuz", "tidal", "deezer", "soundcloud", "spotify"})
+SOURCES = frozenset({"qobuz", "tidal", "deezer", "soundcloud", "spotify", "youtube"})
 
 
 def get_album_track_ids(source: str, resp) -> list[str]:

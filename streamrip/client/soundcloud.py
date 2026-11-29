@@ -38,6 +38,7 @@ class SoundcloudClient(Client):
 
     source = "soundcloud"
     search_types = ("track", "playlist")  # it has no albums or artists to look up
+    label = "SoundCloud"
 
     NON_STREAMABLE = "_non_streamable"
     # Streams only with DRM: what SoundCloud does with labels' tracks (seen

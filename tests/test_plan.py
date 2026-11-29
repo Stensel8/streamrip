@@ -12,7 +12,7 @@ def planned(monkeypatch, media, seconds=600.0):
     monkeypatch.setattr(plan_module, "console", Console(file=out, width=200))
 
     class Client:  # hashable, as the real ones are
-        source = "qobuz"
+        source, label = "qobuz", "Qobuz"
         paced = True
 
         def pace(self, *_, **__):
@@ -34,7 +34,7 @@ def planned(monkeypatch, media, seconds=600.0):
 def test_plan_says_quality_new_tracks_and_time(monkeypatch):
     album = _album([object()] * 9)
     album.meta.albumartist, album.meta.album = "Massive Attack", "Blue Lines"
-    album.client = SimpleNamespace(source="qobuz")
+    album.client = SimpleNamespace(source="qobuz", label="Qobuz")
     album.meta.info.bit_depth, album.meta.info.sampling_rate = 24, 96
     album.skipped_tracks = 3
 

@@ -14,7 +14,7 @@ def _minutes(seconds: float) -> str:
 def _what(item, kind: str) -> str:
     """ "Track from Tidal": what the item is, and the source it comes from."""
     client = getattr(item, "client", None)
-    return f"{kind} from {client.source.capitalize()}" if client else kind
+    return f"{kind} from {client.label}" if client else kind
 
 
 def _line(item) -> str | None:
@@ -57,7 +57,7 @@ def plan_lines(main: Main) -> tuple[list[str], list[str], str]:
     for client, count in planned.items():
         client.pace(pace, count, say=False)
         accounts.append(_account(client, count))
-    sources = [f"{count} from {c.source.capitalize()}" for c, count in planned.items()]
+    sources = [f"{count} from {c.label}" for c, count in planned.items()]
     total = plural(sum(planned.values()), "track")
     if len(sources) == 1:
         summary = f"{total} would be downloaded {sources[0].partition(' ')[2]}."
@@ -83,7 +83,7 @@ def show_plan(main: Main):
 def _account(client: Client, count: int) -> str:
     """What one account would do: its tracks, the time at its pace and its hour."""
     if not client.paced:
-        return f"{client.source.capitalize()}: {plural(count, 'track')}"
+        return f"{client.label}: {plural(count, 'track')}"
     load = client.load()
     seconds = client.time_for(count)
     how = (
@@ -92,4 +92,4 @@ def _account(client: Client, count: int) -> str:
         else f"{_minutes(seconds)} at its {load.tier} pace"
     )
     earlier = f" ({load.this_hour} earlier this hour)" if load.this_hour else ""
-    return f"{client.source.capitalize()}: {plural(count, 'track')}, {how}{earlier}"
+    return f"{client.label}: {plural(count, 'track')}, {how}{earlier}"

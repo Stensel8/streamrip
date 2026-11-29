@@ -15,6 +15,7 @@ lazy from rich.text import Text
 
 from .. import db, lyrics
 from ..client import CLIENTS, Client
+from ..client.youtube import YouTubeClient
 from ..console import console, plural
 from ..exceptions import (
     AccountBlockedError,
@@ -155,7 +156,7 @@ def load_table(clients: list[Client]) -> Table:
         elif load.risk != "low" and not load.slow:
             text.append(" · don't keep this up for long", risk)
         table.add_row(
-            Text(client.source.capitalize(), "bold"),
+            Text(client.label, "bold"),
             ProgressBar(
                 total=load.hourly_line,
                 completed=min(load.this_hour, load.hourly_line),
@@ -251,6 +252,10 @@ class Main:
 
     async def get_logged_in_client(self, source: str):
         """Return a functioning client instance for `source`."""
+        if source == "youtube" and source not in self.clients:
+            # For its links only: nothing to log in to, but where to look first.
+            youtube = self.clients[source] = YouTubeClient(self.config)
+            youtube.lookup = await self._lookup_clients()
         client = self.clients.get(source)
         if client is None:
             raise ValueError(
@@ -285,6 +290,23 @@ class Main:
             raise AuthenticationError(f"Could not log in to {source}")
         self._announce(source, client)
         return client
+
+    async def _lookup_clients(self) -> list[Client]:
+        """Where a YouTube link's tracks are looked for first: the [lastfm]
+        sources, in turn, that have a login saved. One whose login fails is
+        left out, as is one without: a YouTube link asks for no other login."""
+        c = self.config.session.lastfm
+        found = []
+        for name in [c.source, *fallback_chain(c.fallback_source, c.source)]:
+            if name not in CLIENTS:
+                continue
+            if not get_prompter(self.clients[name], self.config).has_creds():
+                continue
+            try:
+                found.append(await self.get_logged_in_client(name))
+            except Exception as e:
+                logger.warning("YouTube links are not looked for on %s: %s", name, e)
+        return found
 
     def _announce(self, source: str, client):
         """Tell the user what they should know about `source`, the first time:

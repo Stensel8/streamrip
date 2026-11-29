@@ -276,7 +276,9 @@ def test_the_risk_of_a_load(load, risk):
 )
 def test_the_load_line(load, said):
     out = Console(width=200, record=True, color_system=None)
-    out.print(load_table([SimpleNamespace(source="tidal", load=lambda: load)]))
+    out.print(
+        load_table([SimpleNamespace(source="tidal", label="Tidal", load=lambda: load)])
+    )
     text = out.export_text()
     assert text.startswith("Tidal ")
     assert text.rstrip().endswith(said)

@@ -242,6 +242,11 @@ class RequestClient:
     # The service's own track limits (_limit) where Tidal's are too many for it.
     limits: frozendict[str, int] = frozendict()
 
+    @property
+    def label(self) -> str:
+        """The source's name as it writes it."""
+        return self.source.capitalize()
+
     @staticmethod
     def get_rate_limiter(
         requests_per_min: int,
@@ -378,7 +383,7 @@ class RequestClient:
         if not self.paced:
             return
         owner = self._paced_owner()
-        name = self.source.capitalize()
+        name = self.label
         recent = len(_within(owner._track_starts, time.time(), FAST_WINDOW))
         big = planned + recent > owner._fast_budget()
         owner._pace, owner._big = pace, big
@@ -432,7 +437,7 @@ class RequestClient:
 
     def _turn_slow(self, why: str):
         """Turn an auto pace slow for the rest of the run, saying why."""
-        name = self.source.capitalize()
+        name = self.label
         self._tier = "slow"
         logger.warning(
             "%s: %s, so from here on at a steady pace of about %s tracks an hour. %s",
@@ -446,7 +451,7 @@ class RequestClient:
         """Say that full speed crossed HOURLY_DANGER this hour, the `hours`th
         time within FAST_WINDOW: in red from the second, which is how the
         suspended account went."""
-        name = self.source.capitalize()
+        name = self.label
         if hours < 2:
             logger.warning(
                 "%s: %s tracks this hour at full speed, where streamrip draws the "
@@ -479,7 +484,7 @@ class RequestClient:
         if started or limited:
             logger.info(
                 "%s: %s and %s in the hour up to %s (%s).",
-                self.source.capitalize(),
+                self.label,
                 plural(started, "track"),
                 plural(limited, "rate limit") if limited else "no rate limits",
                 # Local time, as the log's own timestamps: a whole hour in
@@ -526,7 +531,7 @@ class RequestClient:
 
     def _rate_limit_halt(self) -> AccountHalt:
         """The stop at RATE_LIMIT_BUDGET, with the rest it advises."""
-        name = self.source.capitalize()
+        name = self.label
         until = datetime.fromtimestamp(max(self._limited_at) + COOLDOWN)
         return AccountHalt(
             f"Paused to protect your account: {name} returned HTTP 429 (rate "
@@ -546,7 +551,7 @@ class RequestClient:
         """Say the `count`th 429 of the last hour and the wait it brings,
         louder as RATE_LIMIT_BUDGET comes near."""
         owner = self._paced_owner()
-        name = self.source.capitalize()
+        name = self.label
         gap_mean = owner._gap_mean("slow" if owner._tier == "fast" else owner._tier)
         wait = (
             f"pausing {seconds:.0f}s, then one request every {owner._spacing:.0f}s "
@@ -774,7 +779,7 @@ class RequestClient:
                 # The reason only: the url can carry credentials (Qobuz).
                 logger.warning(
                     "%s request failed (%s), retrying in %.0fs",
-                    self.source.capitalize(),
+                    self.label,
                     reason,
                     delay,
                 )
@@ -834,7 +839,7 @@ class Client(RequestClient, ABC):
         if media_type not in self.search_types:
             have = [f"{t}s" for t in self.search_types]
             raise SearchTypeError(
-                f"{self.source.capitalize()} has no search for {media_type}s; "
+                f"{self.label} has no search for {media_type}s; "
                 f"search for {', '.join(have[:-1])} or {have[-1]}."
             )
 
@@ -873,7 +878,7 @@ class Client(RequestClient, ABC):
         if best is not None and self.config.quality > best:
             logger.info(
                 "Your %s plan is %s: downloading at quality %d, not the %d you asked for",
-                self.source.capitalize(),
+                self.label,
                 plan,
                 best,
                 self.config.quality,

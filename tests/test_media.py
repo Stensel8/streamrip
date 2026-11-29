@@ -22,6 +22,7 @@ from streamrip.exceptions import NonStreamableError, TrackDownloadFailedError
 from streamrip.media import album as album_module
 from streamrip.media import artwork
 from streamrip.media import playlist as playlist_module
+from streamrip.media import youtube as youtube_module
 from streamrip.media.album import Album, PendingAlbum
 from streamrip.media.artist import Artist, Label, announce
 from streamrip.media.csv_playlist import PendingCsvPlaylist, read_tracks
@@ -1100,6 +1101,8 @@ def test_the_search_result_that_is_the_track_is_chosen(results, chosen):
 class Catalogue:
     """A source that finds tracks by a table of query -> results."""
 
+    search_types = ("track",)
+
     def __init__(self, source, table, fail=()):
         self.source = source
         self.table = table
@@ -1395,3 +1398,28 @@ def test_a_flac_whose_audio_is_broken_is_not_intact(tmp_path):
         f.seek(path.stat().st_size // 2)
         f.write(bytes(64))
     assert not asyncio.run(flac_intact(path))
+
+
+@pytest.mark.parametrize(
+    ("music", "on_qobuz", "source"),
+    [(True, True, "qobuz"), (True, False, "youtube"), (False, True, "youtube")],
+    ids=["found", "nowhere else", "a talk, not looked for"],
+)
+async def test_a_youtube_video_comes_from_a_source_that_has_it(
+    monkeypatch, music, on_qobuz, source
+):
+    qobuz = MagicMock(source="qobuz")
+    track = MatchTrack("Numb", ["Linkin Park"])
+    youtube = MagicMock(source="youtube", lookup=[qobuz])
+    youtube.video = AsyncMock(return_value={"track": track, "music": music})
+
+    async def find(wanted, clients):
+        return (qobuz, MagicMock(id="7")) if on_qobuz else None
+
+    async def resolve(self):
+        return self.client.source
+
+    monkeypatch.setattr(youtube_module, "find_track", find)
+    monkeypatch.setattr(youtube_module.PendingSingle, "resolve", resolve)
+    video = youtube_module.PendingYouTube("video", "kXYiU_JCYtU", youtube, None, None)
+    assert await video.resolve() == source

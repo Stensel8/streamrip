@@ -309,6 +309,12 @@ class ConfigData:
             sections[f.name] = f.type(**_blank_logins(f.name) | known)  # type: ignore
         return cls(toml=toml, unused=tuple(unused), **sections)
 
+    @property
+    def youtube(self) -> SpotifyConfig:
+        """What YouTube links are taken with: [spotify]'s YouTube Music
+        settings, its file type and bitrate."""
+        return self.spotify
+
     def set_modified(self):
         self._modified = True
 

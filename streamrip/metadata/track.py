@@ -192,6 +192,21 @@ class TrackMetadata:
         )
 
     @classmethod
+    def from_youtube(cls, album: AlbumMetadata, resp: dict) -> TrackMetadata:
+        """A YouTube video as a track (YouTubeClient.get_metadata)."""
+        artists = resp["artists"]
+        return cls(
+            TrackInfo(resp["id"]),
+            resp["title"],
+            album,
+            ", ".join(artists) or album.albumartist,
+            1,
+            1,
+            None,
+            artists=artists or None,
+        )
+
+    @classmethod
     def from_tidal(cls, album: AlbumMetadata, resp: dict) -> TrackMetadata:
         """Build track metadata from a Tidal API track response."""
         title = resp["title"].strip()

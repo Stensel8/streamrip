@@ -119,6 +119,8 @@ async def find_track(
     """Search each client in turn for a track: the first that has it, and its
     result there."""
     for client in clients:
+        if "track" not in client.search_types:
+            continue  # YouTube's: it has only what its links bring
         for query in queries(wanted):
             try:
                 pages = await client.search("track", query, limit=SEARCH_LIMIT)
@@ -149,10 +151,12 @@ async def searched_playlist(
     fallbacks: list[Client],
     config: Config,
     db: Database,
+    youtube: Client | None = None,
 ) -> Playlist | None:
     """A playlist of the tracks found by searching client (and each of the
     fallbacks, in turn, for what it lacks), in a folder named name; None if
-    none was found."""
+    none was found. With `youtube`, a track of a YouTube list that none has
+    comes from YouTube itself."""
     try:
         folder = _playlist_folder(config, name)
     except ValueError as e:
@@ -164,7 +168,7 @@ async def searched_playlist(
 
     def status() -> Text:
         return Text.assemble(
-            f"Searching {client.source.title()} for the tracks (",
+            f"Searching {client.label} for the tracks (",
             (f"{found} found", "bold green"),
             ", ",
             (f"{failed} not found", "bold red"),
@@ -182,7 +186,8 @@ async def searched_playlist(
             hit = await find_track(wanted, clients)
             if hit is None:
                 failed += 1
-                logger.warning("Not found: %s", wanted)
+                if youtube is None:
+                    logger.warning("Not found: %s", wanted)
             else:
                 found += 1
             if spin is not None:
@@ -193,18 +198,22 @@ async def searched_playlist(
 
     pending: list[PendingPlaylistTrack] = []
     seen: set[tuple[str, str]] = set()
-    for position, hit in enumerate(hits, start=1):
-        if hit is None:
+    for position, (wanted, hit) in enumerate(zip(tracks, hits, strict=True), start=1):
+        if hit is not None:
+            source_client, track_id = hit[0], hit[1].id
+        elif youtube is not None and wanted.video_id:
+            source_client, track_id = youtube, wanted.video_id
+            logger.debug("%s: from YouTube", wanted)
+        else:
             continue
-        source_client, result = hit
         # A track listed twice must not be downloaded twice at the same time.
-        if (source_client.source, result.id) in seen:
-            logger.info("Listed twice, downloaded once: %s", tracks[position - 1])
+        if (source_client.source, track_id) in seen:
+            logger.info("Listed twice, downloaded once: %s", wanted)
             continue
-        seen.add((source_client.source, result.id))
+        seen.add((source_client.source, track_id))
         pending.append(
             PendingPlaylistTrack(
-                result.id,
+                track_id,
                 source_client,
                 config,
                 folder,

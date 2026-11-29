@@ -182,7 +182,7 @@ device_name = "streamrip"
 # Options: the redirect URI of that app
 redirect_uri = "http://127.0.0.1:9900/callback"
 
-# -- YouTube Music (the "youtube" backend, and the fallback) --
+# -- YouTube Music (the "youtube" backend, the fallback, and YouTube links) --
 
 # The file type. YouTube Music's best AAC stream is kept as it is; anything else
 # is re-encoded.
@@ -374,11 +374,12 @@ truncate_to = 120
 
 
 # -----------------------------------------------------------------------------
-# LAST.FM: playlists are downloaded by searching for their track titles
+# LAST.FM: its playlists, and YouTube links, are searched for track by track
 # -----------------------------------------------------------------------------
 [lastfm]
 
-# The source to search on.
+# The source to search on. A YouTube link's tracks are looked for here and on
+# the fallbacks you are logged in to; one none of them has comes from YouTube.
 # Options: "qobuz", "tidal", "deezer", "soundcloud", "spotify"
 source = "qobuz"
 

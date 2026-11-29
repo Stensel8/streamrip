@@ -4,6 +4,8 @@ from abc import ABC, abstractmethod
 
 from ..client import Client, SoundcloudClient, new_session
 from ..media import Pending, PendingArtist, pending_item
+from ..media.youtube import PendingYouTube
+lazy from ..client.youtube import YouTubeClient
 lazy from ..config import Config
 lazy from ..db import Database
 
@@ -23,6 +25,13 @@ SOUNDCLOUD_URL_REGEX = re.compile(r"https?://(?:www\.|m\.)?soundcloud\.com/([-\w
 SPOTIFY_URL_REGEX = re.compile(
     r"(?:https?://open\.spotify\.com/(?:intl-[\w-]+/)?(?:embed/)?(?:user/[^/]+/)?"
     r"|spotify:(?:user:[^:]+:)?)(track|album|artist|playlist)[/:]([0-9A-Za-z]{22})(?![0-9A-Za-z])",
+)
+# A YouTube or YouTube Music video (a watch link, a short one, a Short or a
+# live one), a playlist (an album's share link is one), or an album's page.
+YOUTUBE_URL_REGEX = re.compile(
+    r"https?://(?:(?:www|m|music)\.)?youtube\.com/(?:watch\?(?:\S*?&)?v=(?P<video>[\w-]{11})"
+    r"|(?:shorts|live)/(?P<clip>[\w-]{11})|playlist\?(?:\S*?&)?list=(?P<playlist>[\w-]+)"
+    r"|browse/(?P<album>MPREb_[\w-]+))|https?://youtu\.be/(?P<short>[\w-]{11})"
 )
 QOBUZ_INTERPRETER_URL_REGEX = re.compile(
     r"https?://www\.qobuz\.com/\w\w-\w\w/interpreter/[-\w]+/([-\w]+)",
@@ -289,6 +298,24 @@ class SpotifyURL(URL):
         return pending_item(media_type, item_id, client, config, db)
 
 
+class YouTubeURL(URL):
+    """A YouTube link: its tracks are looked for on the sources first, and
+    come from YouTube itself where none has them (media/youtube.py)."""
+
+    source = "youtube"
+    regex = YOUTUBE_URL_REGEX
+
+    async def into_pending(
+        self, client: YouTubeClient, config: Config, db: Database
+    ) -> Pending:
+        found = self.match.groupdict()
+        if video := found["video"] or found["clip"] or found["short"]:
+            return PendingYouTube("video", video, client, config, db)
+        if found["album"]:
+            return PendingYouTube("album", found["album"], client, config, db)
+        return PendingYouTube("playlist", found["playlist"], client, config, db)
+
+
 class ShortURL(URL):
     """A share link that only leads on (spotify.link, on.soundcloud.com): it
     is followed, and what it leads to is read as the link it is."""
@@ -338,6 +365,7 @@ def parse_url(url: str) -> URL | None:
         TidalFavoriteURL,
         QobuzFavoriteURL,
         TidalMixURL,
+        YouTubeURL,
         ShortURL,
     )
     return next(filter(None, (kind.from_str(url) for kind in kinds)), None)

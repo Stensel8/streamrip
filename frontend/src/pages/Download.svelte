@@ -129,7 +129,8 @@
 {/snippet}
 
 <PageHead title="Download">
-  Albums, tracks, playlists, artists and labels from Qobuz, Tidal, Deezer, SoundCloud and Spotify. They go to
+  Albums, tracks, playlists, artists and labels from Qobuz, Tidal, Deezer, SoundCloud and Spotify, and YouTube
+  links. They go to
   <code>{data?.folder ?? "your Music folder"}</code>. <em>Preview</em> looks everything up and says what would be
   downloaded, without downloading it.
 </PageHead>
