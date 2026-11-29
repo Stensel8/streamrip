@@ -8,7 +8,7 @@ upstream issues and pull requests.
 YouTube links, and YouTube without installing anything extra.
 
 - feat: paste a YouTube link (a video, a playlist or an album): each track comes from the first `[lastfm]` source that has it, else from YouTube itself
-- feat: streamrip brings its own JavaScript runtime for YouTube (QuickJS-ng, 2.5 MB), so Deno or Node.js is no longer needed; one that is installed is still used, as it is faster
+- feat: streamrip brings its own JavaScript runtime for YouTube: QuickJS-ng (2.5 MB)
 - fix: a list track is no longer matched to another song whose title only shares its brackets
 - fix: a preview of a single track only looks it up: no file request, no folder or cover, and it does not count towards the pace
 

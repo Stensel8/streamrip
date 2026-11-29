@@ -21,7 +21,7 @@ The development shell has streamrip installed in editable mode from the
 checkout, with the dev tools and uv. Run
 `pytest -m 'not real_browser and not login'` there to test the working tree.
 
-The package and the shell add FFmpeg, Deno and Chromium to `PATH` and leave your
+The package and the shell add FFmpeg, QuickJS-ng and Chromium to `PATH` and leave your
 other tools alone. Chromium being found doesn't prove that Playwright can launch
 it or log in to a real service; test that by hand. Only x86_64 Linux is
 supported for now.

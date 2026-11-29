@@ -46,9 +46,8 @@ else
     echo "Install finished, but $streamrip_path --version failed -- something's wrong."
     exit 1
 fi
-# yt-dlp's JavaScript runtime for YouTube, fetched now rather than at the first
-# download (Deno or Node.js, where installed, is taken instead).
-echo "JavaScript for YouTube: $("$venv_path/bin/python" -c 'from streamrip.client.quickjs import quickjs; print(quickjs() or "none here, install Deno or Node.js")')"
+# QuickJS-ng, which yt-dlp reads YouTube with: fetched now, not at the first download.
+echo "QuickJS-ng: $("$venv_path/bin/python" -c 'from streamrip.client.quickjs import quickjs; print(quickjs() or "could not be fetched")')"
 echo
 # A script run via `bash` or `curl | bash` executes in a child process, so it
 # cannot activate a venv in the shell you're typing into -- that one command

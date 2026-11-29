@@ -646,8 +646,8 @@ def _explain_ytdlp_error(error: Exception) -> str:
     lowered = message.lower()
     if "javascript runtime" in lowered or "n challenge" in lowered:
         message += (
-            " (yt-dlp needs a JavaScript runtime to read YouTube, and streamrip "
-            "could not fetch its own here: install Deno or Node.js)"
+            " (yt-dlp needs QuickJS-ng to read YouTube, and streamrip could not "
+            "fetch it: check the connection to github.com)"
         )
     elif "sign in to confirm" in lowered:
         message += (
@@ -706,14 +706,9 @@ def _fetch_audio(url: str, directory: Path, verify_ssl: bool, report, stop) -> P
         # one yt-dlp leaves YouTube's DASH m4a as it is, a file of length 0.
         "ffmpeg_location": require_ffmpeg(),
         # YouTube hides its streams behind a script that needs a JavaScript
-        # runtime; yt-dlp only looks for Deno unless it is told about the others,
-        # and takes Deno, then Node, then QuickJS-ng: streamrip's own, where
-        # there is neither. Not Bun: yt-dlp can run Deno and Node without access
-        # to the computer (and QuickJS has none), but has no way to do that for Bun.
+        # runtime: QuickJS-ng, streamrip's own (client/quickjs.py).
         "js_runtimes": {
-            "deno": {},
-            "node": {},
-            "quickjs": {"path": qjs} if (qjs := quickjs(verify_ssl)) else {},
+            "quickjs": {"path": qjs} if (qjs := quickjs(verify_ssl)) else {}
         },
     }
     with YoutubeDL(options) as ydl:

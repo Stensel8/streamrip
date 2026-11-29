@@ -21,9 +21,7 @@ account or is a podcast episode, goes to YouTube Music either way. So choosing i
 
 Like every source it needs [ffmpeg](https://ffmpeg.org). The `youtube` backend
 reads YouTube with yt-dlp, which needs a JavaScript runtime: streamrip fetches
-[QuickJS-ng](https://github.com/quickjs-ng/quickjs) (2.5 MB) the first time, and
-yt-dlp takes [Deno](https://deno.com) or [Node.js](https://nodejs.org) instead
-where one is installed, which is faster.
+[QuickJS-ng](https://github.com/quickjs-ng/quickjs) (2.5 MB) the first time.
 
 ## Logging in
 

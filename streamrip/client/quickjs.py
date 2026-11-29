@@ -1,7 +1,5 @@
 """QuickJS-ng, the JavaScript runtime streamrip brings for yt-dlp, which needs
-one to read YouTube. It is 2.5 MB, where Deno is 145 MB. yt-dlp still takes
-Deno or Node where one is installed: they solve YouTube's puzzle in about a
-second a video, QuickJS-ng in about five (measured 2026-11-29).
+one to read YouTube (2.5 MB).
 
 Fetched once from QuickJS-ng's own release, beside Soloist, and checked
 against its sha256. Patchbot keeps the pins current, as it does the
@@ -71,7 +69,7 @@ def _home() -> Path:
 def quickjs(verify_ssl: bool = True) -> str | None:
     """A qjs for yt-dlp: one on PATH (the container's), else streamrip's own,
     fetched the first time. None where there is no build for this computer,
-    or the fetch failed (then yt-dlp needs Deno or Node)."""
+    or the fetch failed."""
     if found := shutil.which("qjs"):
         return found
     if (release := FILES.get((sys.platform, platform.machine()))) is None:

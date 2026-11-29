@@ -452,7 +452,7 @@ async def test_without_ffmpeg_nothing_is_fetched(monkeypatch, tmp_path):
     [
         (
             "ERROR: [youtube] x: No supported JavaScript runtime could be found",
-            "install Deno or Node.js",
+            "fetch it",
         ),
         ("Sign in to confirm you're not a bot", "try again later"),
     ],
