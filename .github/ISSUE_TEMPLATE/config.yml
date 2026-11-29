@@ -1,1 +1,6 @@
+# This is a mirror: issues and pull requests go to opencommit.eu.
 blank_issues_enabled: false
+contact_links:
+  - name: Report it on opencommit.eu
+    url: https://opencommit.eu/Stensel8/streamrip/issues
+    about: streamrip is developed on opencommit.eu; this repository is a copy.

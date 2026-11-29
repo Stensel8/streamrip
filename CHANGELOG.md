@@ -11,6 +11,7 @@ YouTube links, and YouTube without installing anything extra.
 - feat: streamrip brings its own JavaScript runtime for YouTube: QuickJS-ng (2.5 MB)
 - fix: a list track is no longer matched to another song whose title only shares its brackets
 - fix: a preview of a single track only looks it up: no file request, no folder or cover, and it does not count towards the pace
+- docs: issues and pull requests go to opencommit.eu only; GitHub and codetrunk.eu are copies
 
 ## 2.8.3
 

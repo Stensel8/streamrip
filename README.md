@@ -29,9 +29,8 @@ browser.
 > This is a fork of [nathom/streamrip](https://github.com/nathom/streamrip) that
 > I keep working and up to date ([what changed](CHANGELOG.md)). It needs the
 > latest stable Python. Streaming services change their APIs without warning,
-> so things do break now and then. I work on opencommit.eu and check
-> [GitHub](https://github.com/Stensel8/streamrip) and
-> [codetrunk.eu](https://repos.codetrunk.eu/Stensel8/streamrip) now and then.
+> so things do break now and then. Issues and pull requests go to
+> opencommit.eu: the other two are copies.
 
 > [!CAUTION]
 > `pip install streamrip`, the AUR package and `brew install streamrip` all
@@ -241,12 +240,11 @@ of `streamrip web`.
 
 ## Contributing
 
-Report problems in the [issue tracker on opencommit.eu](https://opencommit.eu/Stensel8/streamrip/issues)
-or on [GitHub](https://github.com/Stensel8/streamrip/issues).
+Report problems in the [issue tracker on opencommit.eu](https://opencommit.eu/Stensel8/streamrip/issues).
 
 For code, `uv sync` sets everything up. Make sure `uv run pytest`
 and `uv run ruff check . && uv run ruff format .` pass before you open a pull
-request against `dev`. Tests that need a real browser are skipped when there
+request against `dev` on opencommit.eu. Tests that need a real browser are skipped when there
 isn't one. CI skips the login and session tests. [checks/](checks/README.md)
 lets you run those yourself, along with the real-account checks and everything
 CI does.
