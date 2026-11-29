@@ -258,10 +258,11 @@ def _numbers(title: str) -> frozenset[tuple[int, int]]:
 def _title_similarity(wanted: str, candidate: str) -> float:
     """How alike two titles are, whatever version each one is. Titles with other numbers are other songs:
     "Part 1" and "Part 2", "Song 5" and "Song 55". A number on one side only, like a year, is no matter."""
-    alike = max(
-        similarity(normalize(wanted), normalize(candidate)),
-        similarity(_full(wanted), _full(candidate)),
-    )
+    alike = similarity(normalize(wanted), normalize(candidate))
+    # The whole titles count where one's main part is in the other's: not for
+    # what only their brackets share, like karaoke tracks of other songs.
+    if normalize(wanted) in _full(candidate) or normalize(candidate) in _full(wanted):
+        alike = max(alike, similarity(_full(wanted), _full(candidate)))
     ours, theirs = _numbers(wanted), _numbers(candidate)
     return alike if ours <= theirs or theirs <= ours else alike * 0.5
 

@@ -115,6 +115,14 @@ def test_titles_with_other_numbers_are_other_songs(wanted, found, same):
     assert (score(t(wanted), t(found)) >= 0.8) is same
 
 
+def test_what_only_the_brackets_share_makes_no_match():
+    # Karaoke tracks of two songs: one artist, about one length, the same brackets.
+    wanted = "In The End (Karaoke Instrumental Track)[In the style of Linkin Park]"
+    other = "Born to Be Wild (Karaoke Instrumental Track) [In the Style of Steppenwolf]"
+    band = "ProSound Karaoke Band"
+    assert score(t(wanted, band), t(other, band, duration_ms=208_000)) < 0.8
+
+
 def test_without_artists_the_title_and_length_decide():
     # A CSV with titles only used to be refused, as the missing artist counted as a mismatch.
     csv_row = Track("Get Lucky", [], duration_ms=None)
