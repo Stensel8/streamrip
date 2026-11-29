@@ -3,12 +3,14 @@
 All notable changes in this fork of [nathom/streamrip](https://github.com/nathom/streamrip). Numbers can refer to
 upstream issues and pull requests.
 
-## Unreleased
+## 2.8.4
 
-- feat: streamrip brings the JavaScript runtime yt-dlp reads YouTube with, QuickJS-ng (2.5 MB): Deno or Node.js is no longer needed, but still taken where installed, as it is faster
-- feat: YouTube links, of a video, a playlist or an album: each track comes from the first `[lastfm]` source that has it, else from YouTube itself
-- fix: a track of a list is no longer taken for another song whose title only shares its brackets, like two karaoke tracks
-- fix: a preview of a single track only looks it up: it asks for no file, makes no folder or cover, and counts for no pace
+YouTube links, and YouTube without installing anything extra.
+
+- feat: paste a YouTube link (a video, a playlist or an album): each track comes from the first `[lastfm]` source that has it, else from YouTube itself
+- feat: streamrip brings its own JavaScript runtime for YouTube (QuickJS-ng, 2.5 MB), so Deno or Node.js is no longer needed; one that is installed is still used, as it is faster
+- fix: a list track is no longer matched to another song whose title only shares its brackets
+- fix: a preview of a single track only looks it up: no file request, no folder or cover, and it does not count towards the pace
 
 ## 2.8.3
 
