@@ -45,6 +45,10 @@ if ($LASTEXITCODE -eq 0) {
     Write-Host "Install finished, but $streamripPath --version failed -- something's wrong."
     exit 1
 }
+# yt-dlp's JavaScript runtime for YouTube, fetched now rather than at the first
+# download (Deno or Node.js, where installed, is taken instead).
+$js = & (Join-Path $venvPath "Scripts\python.exe") -c "from streamrip.client.quickjs import quickjs; print(quickjs() or 'none here, install Deno or Node.js')"
+Write-Host "JavaScript for YouTube: $js"
 Write-Host ""
 Write-Host "Activate the venv so plain 'streamrip' works:"
 Write-Host "  & `"$venvPath\Scripts\Activate.ps1`""

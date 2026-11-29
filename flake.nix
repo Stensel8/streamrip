@@ -56,9 +56,10 @@
         ]);
       inherit (pythonSet.streamrip) version;
 
-      # Playwright drives the Chromium below for the Qobuz and Deezer logins.
+      # Playwright drives the Chromium below for the Qobuz and Deezer logins;
+      # yt-dlp reads YouTube with QuickJS-ng, as everywhere.
       venv = pythonSet.mkVirtualEnv "streamrip-env" workspace.deps.default;
-      runtimeTools = [ pkgs.ffmpeg-headless pkgs.deno pkgs.chromium ];
+      runtimeTools = [ pkgs.ffmpeg-headless pkgs.quickjs-ng pkgs.chromium ];
 
       streamrip = pkgs.runCommand "streamrip-${version}" {
         nativeBuildInputs = [ pkgs.makeWrapper ];

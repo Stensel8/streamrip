@@ -16,6 +16,7 @@ from multidict import CIMultiDict
 
 from streamrip import converter
 from streamrip.client import new_session
+from streamrip.client import quickjs as quickjs_module
 from streamrip.client.downloadable import (
     BasicDownloadable,
     SegmentedMP4Downloadable,
@@ -418,3 +419,22 @@ async def test_failed_conversion_says_why_and_cleans_up(tmp_path):
 
     assert source.exists()
     assert not engine.tempfile.exists()
+
+
+@pytest.mark.parametrize(("served", "fetched"), [(b"qjs", True), (b"other", False)])
+def test_quickjs_is_kept_only_when_it_is_the_pinned_file(
+    tmp_path, monkeypatch, served, fetched
+):
+    pin = f"v1@sha256:{hashlib.sha256(b'qjs').hexdigest()}"
+    here = (quickjs_module.sys.platform, quickjs_module.platform.machine())
+    monkeypatch.setattr(quickjs_module, "FILES", {here: ("qjs-file", pin)})
+    monkeypatch.setattr(quickjs_module, "_home", lambda: tmp_path)
+    monkeypatch.setattr(quickjs_module.shutil, "which", lambda _name: None)
+    reply = MagicMock()
+    reply.__enter__.return_value.iter_content.return_value = [served]
+    monkeypatch.setattr(quickjs_module.requests, "get", lambda *a, **k: reply)
+
+    path = quickjs_module.quickjs()
+
+    assert (path is not None) is fetched
+    assert [p.name for p in tmp_path.iterdir()] == (["qjs-v1"] if fetched else [])

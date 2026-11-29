@@ -37,12 +37,14 @@
     },
     {
       "customType": "regex",
-      "description": "QuickJS-ng in the Containerfile: a release file per architecture and its sha256",
+      "description": "QuickJS-ng in the Containerfile and in streamrip itself: a release file per platform and its sha256",
       "managerFilePatterns": [
-        "/(^|/)Containerfile$/"
+        "/(^|/)Containerfile$/",
+        "/(^|/)streamrip/client/quickjs\\.py$/"
       ],
       "matchStrings": [
-        "ARG QJS_(?:AMD64|ARM64)=(?<currentValue>v[\\d.]+)@sha256:(?<currentDigest>[0-9a-f]{64})"
+        "ARG QJS_(?:AMD64|ARM64)=(?<currentValue>v[\\d.]+)@sha256:(?<currentDigest>[0-9a-f]{64})",
+        "\"(?<currentValue>v[\\d.]+)@sha256:(?<currentDigest>[0-9a-f]{64})\""
       ],
       "datasourceTemplate": "github-release-attachments",
       "depNameTemplate": "quickjs-ng/quickjs"

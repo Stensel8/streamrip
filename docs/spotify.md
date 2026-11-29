@@ -20,9 +20,10 @@ A track the `spotify` backend cannot do, because it is not available to this
 account or is a podcast episode, goes to YouTube Music either way. So choosing it costs nothing, and a list is never half-empty.
 
 Like every source it needs [ffmpeg](https://ffmpeg.org). The `youtube` backend
-also needs yt-dlp, which needs a JavaScript runtime to read YouTube. If a
-download fails and says so, install [Deno](https://deno.com) or
-[Node.js](https://nodejs.org).
+reads YouTube with yt-dlp, which needs a JavaScript runtime: streamrip fetches
+[QuickJS-ng](https://github.com/quickjs-ng/quickjs) (2.5 MB) the first time, and
+yt-dlp takes [Deno](https://deno.com) or [Node.js](https://nodejs.org) instead
+where one is installed, which is faster.
 
 ## Logging in
 
