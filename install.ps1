@@ -14,7 +14,7 @@ $streamripPath = Join-Path $venvPath "Scripts\streamrip.exe"
 
 # uv's installer: its release, and the sha256 it must have (Patchbot keeps both
 # current). A changed file is not run.
-$UV_INSTALLER = "0.13.10@sha256:5b8e12d392c80cd6ccf0f758b71fa82fe6f5e0dead5871dc94e96afc44876269"
+$UV_INSTALLER = "0.13.11@sha256:ace4a366e8d2bcdfd4138c74d73565b7c83c20d97c8127034cb5aa90952f6ecf"
 
 if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
     Write-Host "uv not found, installing it (see https://docs.astral.sh/uv/)..."
