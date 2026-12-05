@@ -113,9 +113,15 @@ class SpotifyConfig(ServiceLimits):
     # What the login allows (Spotify says so); the playlist tools need more
     # than downloading does.
     scope: str = ""
-    backend: str = "spotify"
+    # Where the audio comes from: "soloist" (Spotify's own lossless, played and
+    # recorded), "playplay" (Spotify's own lossless, from a decoder of your own),
+    # or "youtube" (the same recording found on YouTube Music).
+    backend: str = "soloist"
     device_name: str = "streamrip"
     soloist_api_key: str = ""
+    # The decoder the "playplay" backend runs, once per track (see client.playplay
+    # for its contract). Empty: the backend is off, and the audio is YouTube Music's.
+    playplay_cmd: str = ""
     # The quality of the audio, where the source serves it in more than one:
     # 0 is the one quality Spotify has (its own client follows the account
     # tier, YouTube Music its best AAC stream).
@@ -385,6 +391,10 @@ class Config:
             if os.name == "posix" and not path.samefile(BLANK_CONFIG_PATH):
                 make_private(path, toml_file.fileno())
             self.file: ConfigData = ConfigData.from_toml(toml_file.read())
+        # What the file said when it was read: the saving at the end of a run
+        # compares with this to write what this run changed (the rename below).
+        self._loaded: ConfigData = copy.deepcopy(self.file)
+        self._migrate_spotify_backend()
         if self.file.unused:
             logger.warning(
                 "Ignoring %s in %s: not an option of this streamrip (a typo, or an old one).",
@@ -399,10 +409,14 @@ class Config:
 
         self.session: ConfigData = copy.deepcopy(self.file)
         self._settle_paths()
-        # What the file said when it was read, to tell at saving what this run
-        # changed in self.file (a new token, a fetched app id).
-        self._loaded: ConfigData = copy.deepcopy(self.file)
         self._written = self._stamps()
+
+    def _migrate_spotify_backend(self):
+        """The `spotify` audio backend was renamed to `soloist`; a config that
+        still says `spotify` means the same thing, and is saved that way."""
+        if self.file.spotify.backend == "spotify":
+            self.file.spotify.backend = "soloist"
+            self.file.set_modified()
 
     def _stamps(self) -> tuple[int, ...]:
         """When config.toml and state.toml were last written."""

@@ -18,7 +18,7 @@ from mutagen.flac import FLAC
 
 from streamrip.client import soloist
 from streamrip.client.audio_match import MatchTrack
-from streamrip.client.downloadable import SoloistDownloadable, YtDlpDownloadable
+from streamrip.client.downloadable import LosslessDownloadable, YtDlpDownloadable
 from streamrip.client.soloist import (
     SoloistBackend,
     build_archive,
@@ -123,7 +123,7 @@ async def test_the_audio_is_spotifys_own_when_the_backend_is_on(make_client):
 
     downloadable = await client.get_downloadable(TRACK, 0)
 
-    assert isinstance(downloadable, SoloistDownloadable)
+    assert isinstance(downloadable, LosslessDownloadable)
     assert (downloadable.extension, downloadable.duration_ms) == ("flac", 135_000)
     assert client._tracks[TRACK]["album"]["container"] == "FLAC"
     client.matcher.find.assert_not_awaited()
@@ -206,7 +206,7 @@ async def test_the_fallback_is_youtube_music_for_a_track_spotify_did_not_refuse(
 
 
 async def test_the_download_plays_the_track_into_the_file(tmp_path):
-    downloadable = SoloistDownloadable(FakeBackend(), TRACK, 135_000)
+    downloadable = LosslessDownloadable(FakeBackend(), TRACK, 135_000)
 
     await downloadable.download(tmp_path / "track.flac", lambda n: None)
 
@@ -230,7 +230,7 @@ async def test_a_cancelled_download_waits_for_the_play_and_leaves_no_file(tmp_pa
 
     path = tmp_path / "track.part.flac"
     download = asyncio.ensure_future(
-        SoloistDownloadable(Playing(), TRACK, 135_000).download(path, lambda n: None)
+        LosslessDownloadable(Playing(), TRACK, 135_000).download(path, lambda n: None)
     )
     await asyncio.to_thread(started.wait, 5)
     download.cancel()  # Ctrl-C, or a SIGTERM to streamrip alone
@@ -469,7 +469,7 @@ async def test_the_tracks_of_an_album_are_played_one_at_a_time(backend, tmp_path
         playing -= 1
 
     backend._play_once = play_once
-    tracks = [SoloistDownloadable(backend, f"id{i}", 1000) for i in range(5)]
+    tracks = [LosslessDownloadable(backend, f"id{i}", 1000) for i in range(5)]
 
     await asyncio.gather(
         *(
@@ -661,7 +661,10 @@ def refused_track(monkeypatch, tmp_path):
     )
 
     def make(
-        source="spotify", backend="spotify", youtube_fails=False, youtube_missing=False
+        source="spotify",
+        backend="soloist",
+        youtube_fails=False,
+        youtube_missing=False,
     ):
         config = Config.defaults()
         config.session.spotify.backend = backend

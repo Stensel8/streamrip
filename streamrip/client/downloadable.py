@@ -803,13 +803,16 @@ class YtDlpDownloadable(Downloadable):
             shutil.rmtree(directory, ignore_errors=True)
 
 
-class SoloistDownloadable(Downloadable):
-    """Spotify's own audio, played by its official client and recorded
-    locally (see client.soloist): one track at a time, in real time.
+class LosslessDownloadable(Downloadable):
+    """Spotify's own lossless audio, one track at a time: a backend (see
+    client.soloist or client.playplay) plays the track and the audio is
+    written as FLAC, whether it is recorded from a sound server or decoded
+    out of a file.
 
-    `backend` is the client's SoloistBackend (or a stand-in with the same
-    `play_and_capture` and `estimate_size`): it owns the binary, the sink and
-    the refusal of tracks, so this class never touches them directly.
+    `backend` is the client's backend for Spotify's own audio (or a stand-in
+    with the same `play_and_capture`, `estimate_size`, `turn` and `refused`):
+    it owns the play, the refusal of tracks and the line they wait in, so this
+    class never touches them directly.
     """
 
     # A device that plays a stored session has no url to expire.

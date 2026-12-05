@@ -1,6 +1,8 @@
 """Background jobs, so a long download, transfer or login does not hold up a
 browser request. The page polls each job for how it is getting on."""
 
+import asyncio
+import concurrent.futures
 import itertools
 import logging
 import secrets
@@ -288,6 +290,11 @@ class JobManager:
             job.message, status = work(job), "done"
         except self._explained as e:
             job.message, status = explain(e), "error"
+        except asyncio.CancelledError, concurrent.futures.CancelledError:
+            # The server is stopping, and the download with it (see
+            # Runner.stop): nothing failed, and no page is left to read it.
+            job.message, job.status = "Stopped: streamrip web is closing.", "error"
+            return
         except Exception:
             # A bug: the details go to the terminal, not to the browser.
             logger.exception("Job %s failed", job.id)

@@ -212,7 +212,7 @@ class Track(Media):
             self.meta.album.info.bit_depth,
             self.meta.album.info.sampling_rate,
         )
-        # The spotify backend refused this track: re-downloading it on the
+        # A lossless backend refused this track: re-downloading it on the
         # youtube backend only happens once, when _fallback_to_youtube does it.
         self._fallback_used = False
         # Downloaded beside the track, and only then put in its place: a retry
@@ -289,7 +289,7 @@ class Track(Media):
                     raise
                 except Exception as e:
                     error = f"{type(e).__name__}: {e}"
-                    # The spotify backend refused the audio (e.g. Spotify's
+                    # A lossless backend refused the audio (e.g. Spotify's
                     # audio-key cutoff for new accounts): the track is not
                     # streamable there, but it may be on YouTube Music.
                     # Re-download it from there, once.
@@ -347,18 +347,18 @@ class Track(Media):
     def _fallback_to_youtube(self, error: Exception) -> bool:
         """Whether this track should be re-downloaded from YouTube Music.
 
-        Only the spotify backend fails this way: Spotify refuses the audio
-        (NonStreamableError), and the config still asks for the spotify
-        backend, so the refusal is the account's, not a fluke. The re-fetch
-        from the youtube backend happens once: after it, the track is no
-        longer a spotify one, and the failure is recorded as usual.
+        Only a lossless backend fails this way: it refuses the audio
+        (NonStreamableError), and the config still asks for it, so the refusal
+        is the account's, not a fluke. The re-fetch from the youtube backend
+        happens once: after it, the track is no longer a lossless one, and the
+        failure is recorded as usual.
         """
         if (
             not isinstance(error, NonStreamableError)
             or self._fallback_used
             or self.client is None
             or self.client.source != "spotify"
-            or self.config.session.spotify.backend != "spotify"
+            or self.config.session.spotify.backend not in {"soloist", "playplay"}
         ):
             return False
         self._fallback_used = True
@@ -382,7 +382,7 @@ class Track(Media):
             return
         fresh.resolved_at = time.time()
         self.downloadable = fresh
-        # The refusal came from the spotify backend; the bytes are the
+        # The refusal came from a lossless backend; the bytes are the
         # youtube backend's, so the name must be too: a "T.flac" that holds
         # an m4a is what makes the tagger fail.
         if self.download_path.suffix.lower().removeprefix(".") != fresh.extension:

@@ -53,11 +53,20 @@ def _soloist(config) -> dict:
     c = config.session.spotify
     backend = SoloistBackend(c)
     return {
-        "on": c.backend == "spotify",
+        "on": c.backend == "soloist",
         "supported": backend.supported,
         "key": bool(c.soloist_api_key),
         "paired": backend.paired(),
         "device": backend.device_name,
+    }
+
+
+def _playplay(config) -> dict:
+    """What the playplay backend says: is it on, and is a decoder named."""
+    c = config.session.spotify
+    return {
+        "on": c.backend == "playplay",
+        "decoder": bool(c.playplay_cmd),
     }
 
 
@@ -90,6 +99,7 @@ def data() -> Response:
             for login_id in APP_LOGINS
         },
         soloist=_soloist(config),
+        playplay=_playplay(config),
         state_path=str(config.state.path),
         tidal_secret=bool(services.client_secret("tidal")),
     )
@@ -211,8 +221,10 @@ def browser_login(login_id: str) -> tuple[Response, int]:
 def soloist_pair() -> tuple[Response, int]:
     """Spotify's own audio: the Soloist API key, and one pairing."""
     c = get_config().session.spotify
-    if c.backend != "spotify":
-        raise ProviderError('Spotify\'s own audio is off: backend is "youtube".')
+    if c.backend != "soloist":
+        raise ProviderError(
+            'Spotify\'s own audio is off: the backend in the settings is not "soloist".'
+        )
     if not (key := str(sent().get("api_key") or "").strip() or c.soloist_api_key):
         raise ProviderError("Paste the Soloist API key first.")
     runner = get_runner()

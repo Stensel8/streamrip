@@ -4,6 +4,7 @@ responses as tags, its links, and the login."""
 import asyncio
 import base64
 import hashlib
+import logging
 import socket
 import time
 import urllib.error
@@ -678,6 +679,27 @@ async def test_a_track_without_a_match_cannot_be_downloaded(make_client, spotify
 
     with pytest.raises(NonStreamableError, match="No match on YouTube Music"):
         await client.get_downloadable(TRACK, 0)
+
+
+async def test_playplay_without_a_decoder_warns_once_and_falls_back(
+    make_client, spotify, caplog
+):
+    """A checkout without the decoder still downloads: the audio comes from
+    YouTube Music, and the owner is told once a run to bring one of their own."""
+    spotify.on("GET", f"/v1/tracks/{TRACK}", track_obj())
+    client = make_client(backend="playplay", playplay_cmd="")
+    found = AudioMatch(MatchTrack("Sneaky Snitch", video_id="vid123"), 0.97)
+    client.matcher = SimpleNamespace(find=AsyncMock(return_value=found))
+
+    with caplog.at_level(logging.WARNING, logger="streamrip"):
+        first = await client.get_downloadable(TRACK, 0)
+        second = await client.get_downloadable(TRACK, 0)
+
+    assert isinstance(first, YtDlpDownloadable)
+    assert isinstance(second, YtDlpDownloadable)
+    said = [r for r in caplog.records if "playplay_cmd" in r.getMessage()]
+    assert len(said) == 1  # once a run, not once a track
+    assert "docs/spotify.md" in said[0].getMessage()
 
 
 # Spotify's responses as tags

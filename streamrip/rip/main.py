@@ -318,7 +318,9 @@ class Main:
         # audio is YouTube Music's, whatever `backend` says.
         backend = None
         if source == "spotify":
-            backend = "spotify" if client.soloist_backend else "youtube"
+            # A lossless backend, whichever it is, keeps the audio Spotify's own;
+            # otherwise it is YouTube Music's, and the notice says so.
+            backend = "spotify" if client._lossless() else "youtube"
         if (notice := notice_for(source, backend)) is not None:
             console.print(notice)
 

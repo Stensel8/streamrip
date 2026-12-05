@@ -6,6 +6,7 @@ follows that, and `--stop` asks the server itself to stop, with the token. So
 no other process is hit by a process id that was given out again.
 """
 
+import contextlib
 import json
 import logging
 import os
@@ -49,6 +50,19 @@ def running() -> dict | None:
     return state if answers else None
 
 
+def _quiet_logging() -> None:
+    """The log as the process ends: a plain one, in place of rich's. Rich
+    renders through imports of its own, which fail once the interpreter is
+    shutting down, so a line logged then -- aiohttp on a session something else
+    left open -- came out as an ImportError traceback instead of a sentence."""
+    root = logging.getLogger()
+    for handler in list(root.handlers):
+        root.removeHandler(handler)
+        with contextlib.suppress(Exception):
+            handler.close()
+    root.addHandler(logging.StreamHandler(sys.stderr))
+
+
 def serve(app: Flask, host: str, port: int):
     """Serve until Ctrl+C or `streamrip web --stop`."""
     server = make_server(host, port, app, threaded=True)
@@ -84,8 +98,11 @@ def serve(app: Flask, host: str, port: int):
         pass
     finally:
         server.server_close()
+        if runner := app.extensions.get("runner"):
+            runner.stop()  # the download at Ctrl+C, cancelled and unwound
         if _state().get("pid") == os.getpid():  # not one a later server wrote
             STATE.unlink(missing_ok=True)
+        _quiet_logging()
 
 
 def start_background(config_path: Path, host: str, port: int) -> dict:

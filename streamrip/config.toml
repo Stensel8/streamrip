@@ -159,12 +159,14 @@ lower_quality_if_not_available = true
 
 # -- Audio --
 
-#   "spotify"  Spotify's own audio, at the account's quality. Needs a Soloist
-#              API key and one pairing, and runs on Linux only for now.
-#   "youtube"  The same recording found on YouTube Music: AAC or MP3.
-# A track that "spotify" can't do is taken from YouTube Music instead.
-# Options: "spotify", "youtube"
-backend = "spotify"
+#   "soloist"   Spotify's own lossless audio, played and recorded: needs a
+#               Soloist API key and one pairing, and runs on Linux only for now.
+#   "playplay"  Spotify's own lossless audio, from a decoder of your own
+#               (its `playplay_cmd` below).
+#   "youtube"   The same recording found on YouTube Music: AAC or MP3.
+# A track a lossless backend can't do is taken from YouTube Music instead.
+# Options: "soloist", "playplay", "youtube"
+backend = "soloist"
 
 # The name of the device the Spotify app pairs with.
 # The Soloist API key (one per person, Premium, made at
@@ -172,6 +174,13 @@ backend = "spotify"
 # state.toml and never printed or sent anywhere but Spotify.
 # Options: any name
 device_name = "streamrip"
+
+# The decoder the "playplay" backend runs, once per track: a command that takes
+# the track's id as its last argument, with the login in
+# STREAMRIP_SPOTIFY_TOKEN, and writes the track's FLAC to standard output
+# (logs, if any, to standard error). Empty: the backend is off.
+# Options: a command, or empty
+# playplay_cmd = ""
 
 # -- Login --
 

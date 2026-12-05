@@ -220,6 +220,29 @@ async def test_spotify_without_an_app_of_ones_own_says_to_make_one(config):
     assert found.state == "needs an app"
 
 
+async def test_playplay_without_a_decoder_says_to_name_one(config, monkeypatch):
+    """The repo works without the decoder, but says it: the Accounts page and
+    `streamrip verify` tell the owner to bring one of their own."""
+    log_in_to_spotify(config, monkeypatch, reply={"product": "premium"})
+    c = config.session.spotify
+    c.backend, c.playplay_cmd = "playplay", ""
+    (found,) = await verify_module.verify(config, ("spotify",))
+    assert found.state == "ok"
+    assert "playplay_cmd" in found.hint
+    assert "docs/spotify.md" in found.hint
+    assert found.formats == "AAC or MP3 (from YouTube Music)"
+
+
+async def test_playplay_with_a_decoder_is_silent_about_it(config, monkeypatch):
+    log_in_to_spotify(config, monkeypatch, reply={"product": "premium"})
+    c = config.session.spotify
+    c.backend, c.playplay_cmd = "playplay", "my-decoder"
+    (found,) = await verify_module.verify(config, ("spotify",))
+    assert found.state == "ok"
+    assert found.hint == ""
+    assert found.formats == "FLAC up to 24-bit/44.1 kHz"
+
+
 @pytest.mark.parametrize(
     ("error", "detail"),
     [

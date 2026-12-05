@@ -70,6 +70,26 @@ def test_the_template_and_the_config_classes_agree():
         )
 
 
+def test_the_old_spotify_backend_name_is_migrated_to_soloist(config_path):
+    """A config that still says backend = "spotify" (before the rename) means
+    "soloist", and is saved that way on the next write."""
+    text = config_path.read_text()
+    config_path.write_text(
+        text.replace('backend = "soloist"', 'backend = "spotify"', 1)
+    )
+    config = Config(config_path)
+    assert config.session.spotify.backend == "soloist"
+    assert config.file.spotify.backend == "soloist"
+
+    config.save_file()
+    written = [
+        line
+        for line in config_path.read_text().splitlines()
+        if line.startswith("backend =")
+    ]
+    assert written == ['backend = "soloist"']
+
+
 def test_user_defaults_download_to_the_music_folder(tmp_path, monkeypatch):
     fake_music = tmp_path / "home" / "Music"
     monkeypatch.setattr(config_module, "DEFAULT_DOWNLOADS_FOLDER", fake_music)

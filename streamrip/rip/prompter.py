@@ -517,7 +517,9 @@ class SpotifyPrompter(CredentialPrompter):
         the login as it is.
         """
         c = self.config.session.spotify
-        if c.backend != "spotify":
+        if c.backend != "soloist":
+            # "playplay" is set up in the config (its decoder), and "youtube"
+            # needs nothing, so there is no sign-in to offer here.
             return
         # Never block on a prompt nobody is there to answer: streamrip is run
         # from cron and from scripts, where a hidden y/n means hanging forever.
@@ -554,7 +556,7 @@ class SpotifyPrompter(CredentialPrompter):
         backend = self.client.soloist_backend
         if backend is None:
             console.print(
-                "[yellow]The [spotify] backend is on, but no Soloist API key "
+                "[yellow]The [soloist] backend is on, but no Soloist API key "
                 "is saved; the audio will come from YouTube Music.[/yellow]"
             )
             return

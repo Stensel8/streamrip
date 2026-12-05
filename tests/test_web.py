@@ -20,6 +20,7 @@ from playlist_support import ISRC_A, FakeProvider, FakeServices, track
 
 from streamrip import __version__, db, progress
 from streamrip.client import spotify as spotify_module
+from streamrip.client.client import new_session
 from streamrip.config import Config
 from streamrip.exceptions import AccountHalt, AuthenticationError, SearchTypeError
 from streamrip.rip import repair as repair_module
@@ -29,7 +30,7 @@ from streamrip.sync.csvio import parse_csv
 from streamrip.sync.errors import ApiError
 from streamrip.sync.models import Track
 from streamrip.verify import Result as Verified
-from streamrip.web import _secret_key, create_app, serve
+from streamrip.web import EXPLAINED, _secret_key, create_app, serve
 from streamrip.web import runner as runner_module
 from streamrip.web.jobs import Job, JobManager
 from streamrip.web.runner import Result, Runner
@@ -1026,3 +1027,104 @@ def test_the_server_stops_when_asked_with_its_token(tmp_path, monkeypatch, servi
     server.join(5)
     assert not server.is_alive()
     assert not (tmp_path / "web.json").exists()
+
+
+@pytest.fixture
+def root_handlers():
+    """`serve` puts its own log handlers on the root logger: put back the ones
+    the rest of the tests were using."""
+    root = logging.getLogger()
+    before = list(root.handlers)
+    yield
+    root.handlers = before
+
+
+class CtrlC:
+    """A server that takes Ctrl+C the moment it starts listening."""
+
+    server_port = 0
+
+    def __init__(self):
+        self.closed = False
+
+    def serve_forever(self):
+        raise KeyboardInterrupt
+
+    def server_close(self):
+        self.closed = True
+
+    def shutdown(self):  # for `--stop`, which this test does not use
+        pass
+
+
+def test_ctrl_c_stops_the_downloads_before_the_process_ends(
+    tmp_path, monkeypatch, services, root_handlers
+):
+    """A download left running at Ctrl+C had its sessions closed by the
+    interpreter's teardown, where aiohttp warns about them through a rich
+    handler that can no longer import: an ImportError traceback instead of the
+    end of the program."""
+    monkeypatch.setattr(serve, "STATE", tmp_path / "web.json")
+    monkeypatch.setattr(serve, "LOG", tmp_path / "web.log")
+    server = CtrlC()
+    monkeypatch.setattr(serve, "make_server", lambda *_a, **_k: server)
+    runner = FakeRunner(services.config)
+    stopped = []
+    monkeypatch.setattr(runner, "stop", lambda: stopped.append(True))
+    app = create_app(services.config, services=services, runner=runner)
+
+    serve.serve(app, "127.0.0.1", 0)
+
+    assert stopped == [True]  # before the process ends, not after
+    assert server.closed
+    assert not (tmp_path / "web.json").exists()
+    # Nothing left that renders through an import of its own: a line logged as
+    # the interpreter goes would be an ImportError, not a sentence.
+    assert [
+        h for h in logging.getLogger().handlers if type(h).__name__ == "RichHandler"
+    ] == []
+
+
+def test_a_download_stopped_at_ctrl_c_ends_quietly(services):
+    """The download Ctrl+C interrupts is cancelled, as the command line does:
+    it closes its own session on the way out, and neither the job nor its
+    thread reports a failure."""
+    runner = Runner(services.config)
+    cleaned = []
+    downloading = threading.Event()
+
+    async def download():
+        session = new_session()
+        downloading.set()
+        try:
+            await asyncio.sleep(3600)  # a track, still coming in
+        finally:
+            await session.close()
+            cleaned.append("its own session")
+
+    crashes = []
+    original, threading.excepthook = threading.excepthook, crashes.append
+    try:
+        job = JobManager(EXPLAINED).start(
+            "download", "Downloading 1 link", lambda job: runner.call(download())
+        )
+        assert downloading.wait(5)
+        assert runner.stop()
+        deadline = time.monotonic() + 5
+        while job.status == "running" and time.monotonic() < deadline:
+            time.sleep(0.02)
+    finally:
+        threading.excepthook = original
+
+    assert cleaned == ["its own session"]  # closed by the download itself
+    assert job.message.startswith("Stopped")
+    assert crashes == []  # no "Exception in thread" traceback
+
+
+def test_stopping_without_a_download_is_harmless(services):
+    runner = Runner(services.config)
+    assert runner.stop() is False
+    assert runner.stop() is False  # and again
+    coro = asyncio.sleep(0)
+    with pytest.raises(asyncio.CancelledError):
+        runner.call(coro)  # no loop is started again after it

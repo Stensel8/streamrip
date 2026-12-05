@@ -78,6 +78,8 @@ class Result:
 # each asks every service, and asking again and again gets an account noticed.
 CHECKS = 3
 CHECK_WINDOW = 15 * 60
+# How long a stop waits for the downloads it cancelled to unwind.
+STOP_TIMEOUT = 5.0
 
 
 class Runner:
@@ -86,6 +88,8 @@ class Runner:
     def __init__(self, config: Config):
         self.config = config
         self._loop: asyncio.AbstractEventLoop | None = None
+        self._thread: threading.Thread | None = None
+        self._stopped = False
         self._started = threading.Lock()
         self._turn = threading.Lock()  # one download at a time
         # What the last check said of each login, for the Accounts page, with
@@ -97,18 +101,52 @@ class Runner:
         with self._started:
             if self._loop is None:
                 loop = asyncio.new_event_loop()
-                threading.Thread(
+                self._thread = threading.Thread(
                     target=loop.run_forever, name="streamrip-downloads", daemon=True
-                ).start()
+                )
+                self._thread.start()
                 self._loop = loop
             return self._loop
 
     def call[T](self, coro: Coroutine[Any, Any, T]) -> T:
         """Run `coro` on the downloads' loop and wait for what it returns."""
+        if self._stopped:
+            coro.close()  # no loop is left to run it
+            raise asyncio.CancelledError  # and none is started again
         try:
             return asyncio.run_coroutine_threadsafe(coro, self._ensure_loop()).result()
         except AccountHalt as e:
             raise AccountPausedError(str(e)) from None
+
+    def stop(self) -> bool:
+        """Stop the downloads: cancel what the loop runs and wait for it to
+        unwind (a download closes its own sessions there, as Ctrl-C on the
+        command line does; see `cli.coro`), then end the loop.
+
+        Whether it was running. Left to the interpreter's own teardown instead,
+        a session is closed there and aiohttp can only warn about it through a
+        log that is already gone.
+        """
+        self._stopped = True
+        loop, thread = self._loop, self._thread
+        self._loop = self._thread = None
+        if loop is None:
+            return False
+        # A download that will not unwind does not keep the loop alive.
+        with contextlib.suppress(Exception, asyncio.CancelledError):
+            asyncio.run_coroutine_threadsafe(self._cancel(), loop).result(STOP_TIMEOUT)
+        loop.call_soon_threadsafe(loop.stop)
+        thread.join(STOP_TIMEOUT)
+        with contextlib.suppress(RuntimeError):  # its thread would not end
+            loop.close()
+        return True
+
+    async def _cancel(self) -> None:
+        """Cancel what the loop runs, and let it finish unwinding."""
+        tasks = [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
 
     # --- downloading -------------------------------------------------------
 

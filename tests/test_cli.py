@@ -871,7 +871,7 @@ async def test_a_source_is_announced_once_however_often_it_is_used():
 async def test_only_youtube_musics_audio_for_spotify_is_announced(can_record, notices):
     # A container has the key in its config, but nothing to record with.
     main = _main()
-    main.config.session.spotify.backend = "spotify"
+    main.config.session.spotify.backend = "soloist"
     main.config.session.spotify.soloist_api_key = "key"
     main.clients["spotify"].logged_in = True
 
