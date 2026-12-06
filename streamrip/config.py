@@ -120,11 +120,6 @@ class SpotifyConfig(ServiceLimits):
     backend: str = "soloist"
     device_name: str = "streamrip"
     soloist_api_key: str = ""
-    # A command that stands in for the direct backend's own keystream, once
-    # per track: it takes the state, the d-chain and a block count, and writes
-    # the keystream to standard output (see client.direct for the contract).
-    # Empty: the backend's built-in keystream does the work.
-    direct_cmd: str = ""
     # Where the direct backend finds its per-file key material: files named
     # by the audio file's id, each holding the captured state for that file.
     direct_keys: str = ""

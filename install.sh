@@ -48,18 +48,18 @@ else
 fi
 # QuickJS-ng, which yt-dlp reads YouTube with: fetched now, not at the first download.
 echo "QuickJS-ng: $("$venv_path/bin/python" -c 'from streamrip.client.quickjs import quickjs; print(quickjs() or "could not be fetched")')"
-# The direct backend's fast keystream helper: built now, when Go is around.
-# Without it the backend's built-in keystream does the work, a hair slower.
-helper_dir="$HOME/.local/share/streamrip/keystream"
+# The direct backend's tool: built now, when Go is around. Without it the
+# direct backend is off and Spotify's audio comes from YouTube Music.
+tool_dir="$HOME/.local/share/streamrip/rip"
 if command -v go >/dev/null 2>&1; then
-    mkdir -p "$helper_dir"
-    if (cd "$script_dir/tools/keystream" && go build -trimpath -ldflags="-s -w" -o "$helper_dir/keystream" .); then
-        echo "Keystream helper: $helper_dir/keystream"
+    mkdir -p "$tool_dir"
+    if (cd "$script_dir/tools/rip" && go build -trimpath -ldflags="-s -w" -o "$tool_dir/rip" .); then
+        echo "Rip tool: $tool_dir/rip"
     else
-        echo "Keystream helper: the build failed -- the built-in keystream will do"
+        echo "Rip tool: the build failed -- the direct backend is off until it builds"
     fi
 else
-    echo "Keystream helper: not built (no Go found) -- the built-in keystream will do"
+    echo "Rip tool: not built (no Go found) -- the direct backend is off without it"
 fi
 echo
 # A script run via `bash` or `curl | bash` executes in a child process, so it

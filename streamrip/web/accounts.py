@@ -6,6 +6,7 @@ lazy from collections.abc import Callable
 from flask import Blueprint, Response, abort, current_app, jsonify, redirect, request
 
 from ..accounts import BY_ID, LOGIN_IDS, Accounts
+from ..client.direct import RIP_TOOL
 from ..client.soloist import SoloistBackend
 from ..console import plural
 from ..sync.errors import ProviderError
@@ -66,7 +67,7 @@ def _direct(config) -> dict:
     c = config.session.spotify
     return {
         "on": c.backend == "direct",
-        "ready": bool(c.direct_keys),
+        "ready": bool(c.direct_keys) and RIP_TOOL.is_file(),
     }
 
 

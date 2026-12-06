@@ -182,14 +182,6 @@ device_name = "streamrip"
 # Options: a directory, or empty
 # direct_keys = ""
 
-# A command that stands in for the direct backend's own keystream, once per
-# track: it takes the state, the d-chain and a block count as its arguments,
-# and writes the keystream to standard output (its own logs, if any, to
-# standard error). Empty: the backend's built-in keystream does the work --
-# a hair slower, and nothing to install.
-# Options: a command, or empty
-# direct_cmd = ""
-
 # -- Login --
 
 # Logging in needs a Spotify app of your own, made by a Premium account at

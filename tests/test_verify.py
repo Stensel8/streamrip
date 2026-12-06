@@ -220,10 +220,29 @@ async def test_spotify_without_an_app_of_ones_own_says_to_make_one(config):
     assert found.state == "needs an app"
 
 
-async def test_direct_without_keys_says_to_point_at_them(config, monkeypatch):
-    """The keystream is built in; the key material is still the owner's, and
+async def test_direct_without_its_tool_says_the_installer_builds_it(
+    config, monkeypatch, tmp_path
+):
+    """No Go at the install, or the build failed: the audio is YouTube
+    Music's until the tool is there, and `streamrip verify` says so."""
+    log_in_to_spotify(config, monkeypatch, reply={"product": "premium"})
+    c = config.session.spotify
+    c.backend, c.direct_keys = "direct", str(tmp_path / "keys")
+    monkeypatch.setattr(verify_module, "RIP_TOOL", tmp_path / "not-built")
+    (found,) = await verify_module.verify(config, ("spotify",))
+    assert found.state == "ok"
+    assert "not built" in found.hint
+    assert "install.sh" in found.hint
+    assert found.formats == "AAC or MP3 (from YouTube Music)"
+
+
+async def test_direct_without_keys_says_to_point_at_them(config, monkeypatch, tmp_path):
+    """The tool is there; the key material is still the owner's, and
     `streamrip verify` says so when it is missing."""
     log_in_to_spotify(config, monkeypatch, reply={"product": "premium"})
+    tool = tmp_path / "rip"
+    tool.write_text("")
+    monkeypatch.setattr(verify_module, "RIP_TOOL", tool)
     c = config.session.spotify
     c.backend, c.direct_keys = "direct", ""
     (found,) = await verify_module.verify(config, ("spotify",))
@@ -233,8 +252,13 @@ async def test_direct_without_keys_says_to_point_at_them(config, monkeypatch):
     assert found.formats == "AAC or MP3 (from YouTube Music)"
 
 
-async def test_direct_with_keys_is_silent_about_it(config, monkeypatch, tmp_path):
+async def test_direct_with_its_tool_and_keys_is_silent_about_it(
+    config, monkeypatch, tmp_path
+):
     log_in_to_spotify(config, monkeypatch, reply={"product": "premium"})
+    tool = tmp_path / "rip"
+    tool.write_text("")
+    monkeypatch.setattr(verify_module, "RIP_TOOL", tool)
     c = config.session.spotify
     c.backend = "direct"
     c.direct_keys = str(tmp_path / "keys")

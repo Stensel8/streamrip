@@ -20,7 +20,11 @@ from aiohttp import web
 
 from streamrip.client import spotify as spotify_module
 from streamrip.client.audio_match import MatchTrack
-from streamrip.client.downloadable import LosslessDownloadable, YtDlpDownloadable
+from streamrip.client.direct import DirectBackend
+from streamrip.client.downloadable import (
+    LosslessDownloadable,
+    YtDlpDownloadable,
+)
 from streamrip.client.spotify import (
     PLAYLIST_NOT_READABLE,
     SpotifyAPIError,
@@ -681,13 +685,34 @@ async def test_a_track_without_a_match_cannot_be_downloaded(make_client, spotify
         await client.get_downloadable(TRACK, 0)
 
 
-async def test_direct_without_a_command_stays_lossless(make_client, spotify):
-    """The keystream is built in: without a command of the owner's, the
-    backend is still the lossless one, not YouTube Music."""
+async def test_the_direct_backends_audio_is_lossless_when_the_tool_is_built(
+    make_client, spotify, monkeypatch
+):
+    """The tool is what makes the backend: with it built, the audio is
+    Spotify's own, not YouTube Music's."""
     spotify.on("GET", f"/v1/tracks/{TRACK}", track_obj())
-    client = make_client(backend="direct", direct_cmd="")
+    monkeypatch.setattr(DirectBackend, "supported", lambda self: True)
+    client = make_client(backend="direct")
+
     found = await client.get_downloadable(TRACK, 0)
+
     assert isinstance(found, LosslessDownloadable)
+
+
+async def test_without_the_direct_tool_the_audio_is_youtube_music(
+    make_client, spotify, monkeypatch
+):
+    """No Go at the install, or the build failed: the backend is off, and
+    the audio goes to YouTube Music."""
+    spotify.on("GET", f"/v1/tracks/{TRACK}", track_obj())
+    monkeypatch.setattr(DirectBackend, "supported", lambda self: False)
+    client = make_client(backend="direct")
+    found = AudioMatch(MatchTrack("Sneaky Snitch", video_id="vid123"), 0.97)
+    client.matcher = SimpleNamespace(find=AsyncMock(return_value=found))
+
+    downloadable = await client.get_downloadable(TRACK, 0)
+
+    assert isinstance(downloadable, YtDlpDownloadable)
 
 
 # Spotify's responses as tags

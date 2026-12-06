@@ -499,9 +499,9 @@ class SpotifyClient(Client):
 
     @property
     def direct_backend(self):
-        """This client's direct backend, or None when the backend is off.
-        It needs no pairing: the desktop role's login is part of its own
-        state."""
+        """This client's direct backend, or None: the backend off, or its
+        tool not built. It needs no pairing: the desktop role's login is
+        part of its own state."""
         c = self.config
         if c.backend != "direct":
             return None
@@ -513,6 +513,8 @@ class SpotifyClient(Client):
                     "spotify", values
                 ),
             )
+        if not self._direct_backend.supported():
+            return None  # without the tool the audio is YouTube Music's
         return self._direct_backend
 
     def _direct_token(self) -> str:
