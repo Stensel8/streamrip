@@ -805,7 +805,7 @@ class YtDlpDownloadable(Downloadable):
 
 class LosslessDownloadable(Downloadable):
     """Spotify's own lossless audio, one track at a time: a backend (see
-    client.soloist or client.playplay) plays the track and the audio is
+    client.soloist or client.direct) plays the track and the audio is
     written as FLAC, whether it is recorded from a sound server or decoded
     out of a file.
 

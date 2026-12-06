@@ -1,5 +1,5 @@
-"""The playplay backend: Spotify's own lossless audio, from a decoder of your
-own. The decoder is a command named in the config (its `playplay_cmd`), run
+"""The direct backend: Spotify's own lossless audio, from a decoder of your
+own. The decoder is a command named in the config (its `direct_cmd`), run
 once per track, with the login in the environment, that writes the track's
 FLAC to standard output."""
 
@@ -12,8 +12,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from streamrip.client.direct import DirectBackend
 from streamrip.client.downloadable import LosslessDownloadable
-from streamrip.client.playplay import PlayplayBackend
 from streamrip.client.spotify import SpotifyClient
 from streamrip.config import Config
 from streamrip.exceptions import NonStreamableError
@@ -22,12 +22,12 @@ TRACK = "track123"
 URI = f"spotify:track:{TRACK}"
 # A real, tiny FLAC (the repo's test silence): the decoder writes this.
 SILENCE = Path(__file__).parent / "silence.flac"
+# The happy paths probe the FLAC with ffprobe, like the download itself does.
 
-
-def _config(backend="playplay", playplay_cmd="decoder"):
+def _config(backend="direct", direct_cmd="decoder"):
     config = Config.defaults()
     config.session.spotify.backend = backend
-    config.session.spotify.playplay_cmd = playplay_cmd
+    config.session.spotify.direct_cmd = direct_cmd
     return config
 
 
@@ -45,7 +45,7 @@ def _decoder_script(path: Path, text: str = ""):
 
 
 @pytest.fixture
-def playplay(tmp_path):
+def direct(tmp_path):
     """A config with a decoder named, the backend for it, and the decoder's
     words about what it was given."""
     log = tmp_path / "ran.txt"
@@ -60,26 +60,26 @@ with open({str(log)!r}, "a") as f:
 sys.stdout.buffer.write(open({str(SILENCE)!r}, "rb").read())
 """,
     )
-    config = _config(playplay_cmd=f"{sys.executable} {script}")
-    yield config, PlayplayBackend(config.session.spotify, FakeToken()), log
+    config = _config(direct_cmd=f"{sys.executable} {script}")
+    yield config, DirectBackend(config.session.spotify, FakeToken()), log
     log.unlink(missing_ok=True)
 
 
-def test_a_decoder_named_in_the_config_is_supported(playplay):
-    config, backend, _ = playplay
-    assert config.session.spotify.playplay_cmd
+def test_a_decoder_named_in_the_config_is_supported(direct):
+    config, backend, _ = direct
+    assert config.session.spotify.direct_cmd
     assert backend.supported
     assert backend.paired()  # there is nothing to pair
 
 
 def test_without_a_decoder_the_backend_is_not_supported():
-    assert not PlayplayBackend(
-        _config(playplay_cmd="  ").session.spotify, FakeToken()
+    assert not DirectBackend(
+        _config(direct_cmd="  ").session.spotify, FakeToken()
     ).supported
 
 
-def test_the_decoder_gets_the_track_and_the_login(tmp_path, playplay):
-    _config, backend, log = playplay
+def test_the_decoder_gets_the_track_and_the_login(tmp_path, direct):
+    _config, backend, log = direct
 
     backend.play_and_capture(URI, 0.25, tmp_path / "track.flac", lambda n: None)
 
@@ -88,9 +88,9 @@ def test_the_decoder_gets_the_track_and_the_login(tmp_path, playplay):
     assert (tmp_path / "track.flac").is_file()
 
 
-def test_the_decoder_cannot_run_is_a_refusal(tmp_path, playplay):
-    config, backend, _ = playplay
-    config.session.spotify.playplay_cmd = "no-such-decoder-123"
+def test_the_decoder_cannot_run_is_a_refusal(tmp_path, direct):
+    config, backend, _ = direct
+    config.session.spotify.direct_cmd = "no-such-decoder-123"
 
     with pytest.raises(NonStreamableError, match="no-such-decoder-123"):
         backend.play_and_capture(URI, 0.25, tmp_path / "t.flac", lambda n: None)
@@ -100,11 +100,11 @@ def test_the_decoder_cannot_run_is_a_refusal(tmp_path, playplay):
         backend.play_and_capture(URI, 0.25, tmp_path / "t.flac", lambda n: None)
 
 
-def test_a_decoder_that_exits_nonzero_refuses_the_track(tmp_path, playplay):
-    config, backend, _ = playplay
+def test_a_decoder_that_exits_nonzero_refuses_the_track(tmp_path, direct):
+    config, backend, _ = direct
     script = tmp_path / "fail.py"
     _decoder_script(script, "import sys\nsys.exit(3)\n")
-    config.session.spotify.playplay_cmd = f"{sys.executable} {script}"
+    config.session.spotify.direct_cmd = f"{sys.executable} {script}"
 
     with pytest.raises(NonStreamableError, match="exited 3"):
         backend.play_and_capture(URI, 0.25, tmp_path / "t.flac", lambda n: None)
@@ -113,11 +113,11 @@ def test_a_decoder_that_exits_nonzero_refuses_the_track(tmp_path, playplay):
     assert not (tmp_path / "t.flac").exists()
 
 
-def test_a_decoder_that_says_nothing_is_a_refusal(tmp_path, playplay):
-    config, backend, _ = playplay
+def test_a_decoder_that_says_nothing_is_a_refusal(tmp_path, direct):
+    config, backend, _ = direct
     script = tmp_path / "empty.py"
     _decoder_script(script, "pass\n")
-    config.session.spotify.playplay_cmd = f"{sys.executable} {script}"
+    config.session.spotify.direct_cmd = f"{sys.executable} {script}"
 
     with pytest.raises(NonStreamableError, match="no audio"):
         backend.play_and_capture(URI, 0.25, tmp_path / "t.flac", lambda n: None)
@@ -125,9 +125,9 @@ def test_a_decoder_that_says_nothing_is_a_refusal(tmp_path, playplay):
     assert not (tmp_path / "t.flac").exists()
 
 
-def test_the_decoder_runs_pasted_onto_the_command(tmp_path, playplay):
+def test_the_decoder_runs_pasted_onto_the_command(tmp_path, direct):
     # The config's command may already carry its own arguments.
-    config, backend, _ = playplay
+    config, backend, _ = direct
     script = tmp_path / "args.py"
     _decoder_script(
         script,
@@ -135,16 +135,16 @@ def test_the_decoder_runs_pasted_onto_the_command(tmp_path, playplay):
         f"if '--flag' not in sys.argv: sys.exit(9)\n"
         f"sys.stdout.buffer.write(open({str(SILENCE)!r}, 'rb').read())\n",
     )
-    config.session.spotify.playplay_cmd = f"{sys.executable} {script} --flag"
+    config.session.spotify.direct_cmd = f"{sys.executable} {script} --flag"
 
     backend.play_and_capture(URI, 0.25, tmp_path / "t.flac", lambda n: None)
 
 
-def test_a_run_past_the_track_length_is_refused(tmp_path, playplay):
-    config, backend, _ = playplay
+def test_a_run_past_the_track_length_is_refused(tmp_path, direct):
+    config, backend, _ = direct
     script = tmp_path / "slow.py"
     _decoder_script(script, "import time\ntime.sleep(5)\n")
-    config.session.spotify.playplay_cmd = f"{sys.executable} {script}"
+    config.session.spotify.direct_cmd = f"{sys.executable} {script}"
     backend._deadline_for = lambda duration_s: 3.0  # short, for the test
 
     with pytest.raises(NonStreamableError, match="past the track"):
@@ -153,11 +153,11 @@ def test_a_run_past_the_track_length_is_refused(tmp_path, playplay):
     assert backend.refused == {TRACK}
 
 
-def test_a_cancelled_run_leaves_no_file_and_refuses_nothing(tmp_path, playplay):
-    config, backend, _ = playplay
+def test_a_cancelled_run_leaves_no_file_and_refuses_nothing(tmp_path, direct):
+    config, backend, _ = direct
     script = tmp_path / "slow.py"
     _decoder_script(script, "import time\ntime.sleep(20)\n")
-    config.session.spotify.playplay_cmd = f"{sys.executable} {script}"
+    config.session.spotify.direct_cmd = f"{sys.executable} {script}"
 
     stop = threading.Event()
     threading.Timer(0.5, stop.set).start()
@@ -169,8 +169,8 @@ def test_a_cancelled_run_leaves_no_file_and_refuses_nothing(tmp_path, playplay):
     assert not backend.refused  # given up on, not refused
 
 
-async def test_the_client_offers_the_playplay_decoder_where_it_is_named(playplay):
-    config, _, _ = playplay
+async def test_the_client_offers_the_direct_decoder_where_it_is_named(direct):
+    config, _, _ = direct
     client = SpotifyClient(config)
     client._ensure_session()
     client._tracks[TRACK] = {"id": TRACK, "duration_ms": 250}
@@ -179,15 +179,15 @@ async def test_the_client_offers_the_playplay_decoder_where_it_is_named(playplay
     downloadable = await client.get_downloadable(TRACK, 0)
 
     assert isinstance(downloadable, LosslessDownloadable)
-    assert downloadable.backend is client.playplay_backend
+    assert downloadable.backend is client.direct_backend
     client.matcher.find.assert_not_awaited()
 
 
-def test_the_playplay_token_is_the_login_token(playplay, monkeypatch):
-    config, _backend, _ = playplay
+def test_the_direct_token_is_the_login_token(direct, monkeypatch):
+    config, _backend, _ = direct
     client = SpotifyClient(config)
     monkeypatch.setattr(
         "streamrip.client.spotify.login_token",
         lambda c: MagicMock(access_token="FRESH"),
     )
-    assert client._playplay_token() == "FRESH"
+    assert client._direct_token() == "FRESH"

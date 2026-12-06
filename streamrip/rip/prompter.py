@@ -518,7 +518,7 @@ class SpotifyPrompter(CredentialPrompter):
         """
         c = self.config.session.spotify
         if c.backend != "soloist":
-            # "playplay" is set up in the config (its decoder), and "youtube"
+            # "direct" is set up in the config (its decoder), and "youtube"
             # needs nothing, so there is no sign-in to offer here.
             return
         # Never block on a prompt nobody is there to answer: streamrip is run

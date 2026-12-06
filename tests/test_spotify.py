@@ -681,13 +681,13 @@ async def test_a_track_without_a_match_cannot_be_downloaded(make_client, spotify
         await client.get_downloadable(TRACK, 0)
 
 
-async def test_playplay_without_a_decoder_warns_once_and_falls_back(
+async def test_direct_without_a_decoder_warns_once_and_falls_back(
     make_client, spotify, caplog
 ):
     """A checkout without the decoder still downloads: the audio comes from
     YouTube Music, and the owner is told once a run to bring one of their own."""
     spotify.on("GET", f"/v1/tracks/{TRACK}", track_obj())
-    client = make_client(backend="playplay", playplay_cmd="")
+    client = make_client(backend="direct", direct_cmd="")
     found = AudioMatch(MatchTrack("Sneaky Snitch", video_id="vid123"), 0.97)
     client.matcher = SimpleNamespace(find=AsyncMock(return_value=found))
 
@@ -697,7 +697,7 @@ async def test_playplay_without_a_decoder_warns_once_and_falls_back(
 
     assert isinstance(first, YtDlpDownloadable)
     assert isinstance(second, YtDlpDownloadable)
-    said = [r for r in caplog.records if "playplay_cmd" in r.getMessage()]
+    said = [r for r in caplog.records if "direct_cmd" in r.getMessage()]
     assert len(said) == 1  # once a run, not once a track
     assert "docs/spotify.md" in said[0].getMessage()
 

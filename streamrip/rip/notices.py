@@ -13,6 +13,6 @@ def notice_for(source: str, backend: str | None = None) -> str | None:
         "or Deezer instead: [bold]streamrip playlist download spotify --playlist "
         "NAME --source qobuz[/bold] (or [bold]--liked[/bold]). [bold]streamrip "
         "playlist transfer spotify tidal[/bold] moves them to Tidal for good. "
-        "Spotify's own lossless audio needs the soloist or playplay backend set "
+        "Spotify's own lossless audio needs the soloist or direct backend set "
         "up: see docs/spotify.md."
     )

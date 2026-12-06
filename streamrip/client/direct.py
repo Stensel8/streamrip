@@ -1,15 +1,15 @@
-"""The playplay backend: Spotify's own lossless audio, from a decoder of your own.
+"""The direct backend: Spotify's own lossless audio, from a decoder of your own.
 
 Where the `soloist` backend plays a track on a sound server and records what
-comes out, the `playplay` backend hands the track to a decoder you provide (its
-`playplay_cmd` in the config) and takes the FLAC the decoder writes. streamrip
+comes out, the `direct` backend hands the track to a decoder you provide (its
+`direct_cmd` in the config) and takes the FLAC the decoder writes. streamrip
 keeps to its side of the line: it names the track and gives the decoder a valid
 login; the decoder does the rest. Nothing about how it gets the audio is
 streamrip's, and it stays that way.
 
 The decoder is run once per track, as
 
-    <playplay_cmd>  <track id>
+    <direct_cmd>  <track id>
 
 with the login in the environment variable `STREAMRIP_SPOTIFY_TOKEN`, and it
 writes the track's FLAC, whole, to standard output (its own words, if any, to
@@ -43,8 +43,8 @@ TOKEN_ENV = "STREAMRIP_SPOTIFY_TOKEN"
 MARGIN = 60.0
 
 
-class PlayplayBackend:
-    """The playplay audio for this process: the decoder the config points to,
+class DirectBackend:
+    """The direct audio for this process: the decoder the config points to,
     run once per track, and the FLAC it writes.
 
     Everything here blocks; callers run it in a worker thread.
@@ -74,7 +74,7 @@ class PlayplayBackend:
     @property
     def supported(self) -> bool:
         """Whether a decoder is named in the config at all."""
-        return bool(self.config.playplay_cmd.strip())
+        return bool(self.config.direct_cmd.strip())
 
     def paired(self) -> bool:
         """Always: there is nothing to pair. Whether the decoder works is known
@@ -105,12 +105,12 @@ class PlayplayBackend:
         """
         if not self.supported:
             raise NonStreamableError(
-                "the playplay backend is on, but no decoder is named for it "
-                "(its playplay_cmd is empty)"
+                "the direct backend is on, but no decoder is named for it "
+                "(its direct_cmd is empty)"
             )
         track_id = uri.rsplit(":", 1)[-1]
         if track_id in self.refused:
-            raise NonStreamableError("the playplay decoder already refused this track")
+            raise NonStreamableError("the direct decoder already refused this track")
         stop = stop or threading.Event()
         with self._play_lock:
             # Given up on while it waited for its turn.
@@ -133,9 +133,9 @@ class PlayplayBackend:
         cleanup at the end removes it whatever the way out.
         """
         env = {**os.environ, TOKEN_ENV: self.token()}
-        args = [*shlex.split(self.config.playplay_cmd), track_id]
+        args = [*shlex.split(self.config.direct_cmd), track_id]
         capture = (
-            Path(tempfile.gettempdir()) / f"__streamrip_playplay_{time.time_ns()}.flac"
+            Path(tempfile.gettempdir()) / f"__streamrip_direct_{time.time_ns()}.flac"
         )
         proc = None
         try:
@@ -150,17 +150,17 @@ class PlayplayBackend:
             except OSError as e:
                 # The decoder is not there at all (not found, not executable).
                 raise self._refuse(
-                    track_id, f"the playplay decoder could not be started: {e}"
+                    track_id, f"the direct decoder could not be started: {e}"
                 ) from e
             if stop.is_set():
                 raise asyncio.CancelledError
             if proc.returncode != 0:
                 raise self._refuse(
                     track_id,
-                    f"the playplay decoder exited {proc.returncode}: {self._said(words)}",
+                    f"the direct decoder exited {proc.returncode}: {self._said(words)}",
                 )
             if not capture.is_file() or capture.stat().st_size == 0:
-                raise self._refuse(track_id, "the playplay decoder produced no audio")
+                raise self._refuse(track_id, "the direct decoder produced no audio")
             self._check(capture, duration_s)
             capture.replace(out_path)
         finally:
@@ -195,7 +195,7 @@ class PlayplayBackend:
             if now >= deadline:
                 proc.kill()
                 raise self._refuse(
-                    track_id, "the playplay decoder ran past the track's length"
+                    track_id, "the direct decoder ran past the track's length"
                 )
             # The decoder writes the FLAC as it goes: report what is new.
             if capture.is_file():

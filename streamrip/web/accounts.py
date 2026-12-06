@@ -61,12 +61,12 @@ def _soloist(config) -> dict:
     }
 
 
-def _playplay(config) -> dict:
-    """What the playplay backend says: is it on, and is a decoder named."""
+def _direct(config) -> dict:
+    """What the direct backend says: is it on, and is a decoder named."""
     c = config.session.spotify
     return {
-        "on": c.backend == "playplay",
-        "decoder": bool(c.playplay_cmd),
+        "on": c.backend == "direct",
+        "decoder": bool(c.direct_cmd),
     }
 
 
@@ -99,7 +99,7 @@ def data() -> Response:
             for login_id in APP_LOGINS
         },
         soloist=_soloist(config),
-        playplay=_playplay(config),
+        direct=_direct(config),
         state_path=str(config.state.path),
         tidal_secret=bool(services.client_secret("tidal")),
     )
