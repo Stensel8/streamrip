@@ -100,7 +100,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 
 # --- the image: distroless, so no shell and no apt; Patchbot keeps the digest current ---
-FROM gcr.io/distroless/cc-debian13:latest@sha256:e8343d4a7da8bb210df0c3ea29de38bbadbba6c773bed0cd8bde506fca3a5c44
+FROM gcr.io/distroless/cc-debian13:latest@sha256:2ff50a5ca32d33e00b1889977ea63e1baec14ae20cc6e0d4eb7559cf788934a0
 
 LABEL org.opencontainers.image.title="streamrip" \
       org.opencontainers.image.description="Keep the music you pay for. Take your playlists with you. streamrip downloads from Qobuz, Tidal, Deezer, SoundCloud and Spotify, and moves your playlists between Spotify, Tidal and CSV." \
