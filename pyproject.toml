@@ -151,6 +151,9 @@ dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 # An optional dependency is imported where it is probed, inside the try that
 # handles its absence (a lazy import would fail outside it, at first use).
 "streamrip/{rip/browser_login,rip/cover_preview,utils/ffmpeg_utils}.py" = ["PLC0415"]
+# Generated code, a mechanical translation: its scratch names carry a leading
+# underscore, and its parentheses come from the translator, not a writer.
+"streamrip/client/_prf.py" = ["RUF052", "UP034"]
 
 [tool.ruff.format]
 # Like Black, use double quotes for strings.

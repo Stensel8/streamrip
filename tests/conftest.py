@@ -8,6 +8,9 @@ import tempfile
 # temporary first, or every run fills the real ~/.config/streamrip.
 _test_home = tempfile.mkdtemp(prefix="streamrip-tests-")
 atexit.register(shutil.rmtree, _test_home, ignore_errors=True)
+# The keystream helper test runs the helper the installer built, which lives
+# in the real home, not this one.
+os.environ["STREAMRIP_TEST_REAL_HOME"] = os.environ.get("HOME", "")
 for _name in ("HOME", "USERPROFILE", "XDG_CONFIG_HOME", "APPDATA"):
     os.environ[_name] = _test_home
 # Set in the container image; the update check tests need it unset.

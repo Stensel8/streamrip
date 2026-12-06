@@ -65,13 +65,13 @@ def describe(source: str, plan: str, best: int | None) -> tuple[str, str]:
 
 def _spotify_hint(config: Config) -> str:
     """What to know of Spotify's own audio, though the login works: a backend
-    that asks for a decoder streamrip does not come with."""
+    that asks for key material streamrip does not come with."""
     c = config.session.spotify
-    if c.backend == "direct" and not c.direct_cmd:
+    if c.backend == "direct" and not c.direct_keys:
         return (
-            "the direct backend is on, but no decoder is named for it "
-            "(direct_cmd is empty): streamrip comes without one. Name your own, "
-            "as docs/spotify.md says; until then the audio is YouTube Music's"
+            "the direct backend is on, but no keys directory is named for "
+            "it (direct_keys is empty): without it a track cannot be finished. "
+            "Point it at yours, as docs/spotify.md says"
         )
     return ""
 
@@ -80,7 +80,7 @@ def _spotify_files(config: Config) -> str:
     """What a Spotify link gives: Spotify's own lossless when a lossless
     backend is set up."""
     c = config.session.spotify
-    lossless = (c.backend == "direct" and c.direct_cmd) or (
+    lossless = (c.backend == "direct" and c.direct_keys) or (
         c.backend == "soloist" and c.soloist_api_key and SoloistBackend(c).paired()
     )
     if lossless:

@@ -12,12 +12,15 @@ redirect cannot arrive, and the user pastes the address they ended up on.
 """
 
 import asyncio
+import json
 import socket
 import threading
 import time
+import urllib.error
+import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any, cast
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 _DONE_PAGE = (
     b"<!doctype html><meta charset=utf-8><title>streamrip</title>"
@@ -162,3 +165,86 @@ async def capture_code(
     return check_redirect(
         await wait_for_redirect(redirect_uri), expected_state, service
     )
+
+
+# --- the desktop role's pairing -------------------------------------------------
+
+# The desktop client's public app id, and the device-code flow the TV and
+# `spotify.com/pair` UI uses. The token it returns carries the app role that
+# the lossless endpoints of Spotify's own service accept.
+DESKTOP_CLIENT_ID = "65b708073fc0480ea92a077233ca87bd"
+DESKTOP_AUTHZ = "https://accounts.spotify.com/oauth2/device/authorize"
+DESKTOP_TOKEN = "https://accounts.spotify.com/api/token"
+DESKTOP_UA = {
+    "User-Agent": "Spotify/129500453 Linux/0 (PC desktop)",
+    "content-type": "application/x-www-form-urlencoded",
+}
+
+
+def _device_post(url, fields, timeout=25):
+    """One url-encoded POST, as (status, the json answer it gave)."""
+
+    req = urllib.request.Request(
+        url, data=urlencode(fields).encode(), headers=DESKTOP_UA
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status, json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, json.loads(e.read())
+        except Exception:
+            return e.code, {}
+
+
+def pair_desktop(config, say=print) -> None:
+    """Pair the desktop role once: show the pair url, wait for the approval.
+
+    The desktop access token and its refresh token are kept with the rest of
+    the Spotify login (state.toml), so the direct backend can refresh them
+    itself. A pairing that the user does not finish in time is not an error:
+    the direct backend refuses its tracks cleanly until they do.
+    """
+    status, body = _device_post(DESKTOP_AUTHZ, {"client_id": DESKTOP_CLIENT_ID})
+    if status != 200 or "device_code" not in body:
+        say("The desktop role could not ask for a pairing code; try again later.")
+        return
+    device_code = body["device_code"]
+    interval = int(body.get("interval", 5))
+    # The pairing asks for a person's click: it does not hold the login
+    # hostage for the code's whole lifetime, only for a couple of minutes.
+    deadline = time.monotonic() + min(int(body.get("expires_in", 3599)), 120)
+    say(f"Pair the desktop role at {body.get('verification_url', 'spotify.com/pair')}")
+    if body.get("user_code"):
+        say(f"with the code {body['user_code']}")
+    while time.monotonic() < deadline:
+        status, answer = _device_post(
+            DESKTOP_TOKEN,
+            {
+                "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+                "device_code": device_code,
+                "client_id": DESKTOP_CLIENT_ID,
+            },
+        )
+        if "access_token" in answer:
+            values = {
+                "desktop_access_token": answer["access_token"],
+                "desktop_token_expiry": str(
+                    int(time.time()) + int(answer.get("expires_in", 3600))
+                ),
+            }
+            if answer.get("refresh_token"):
+                values["desktop_refresh_token"] = answer["refresh_token"]
+            config.update_logins("spotify", values)
+            say("The desktop role is paired.")
+            return
+        if answer.get("error") == "authorization_pending":
+            time.sleep(interval)
+            continue
+        if answer.get("error") == "slow_down":
+            interval += 2
+            time.sleep(interval)
+            continue
+        say("The desktop role was not paired: try again when it is needed.")
+        return
+    say("The pairing ran out of time: try again when it is needed.")

@@ -11,9 +11,8 @@ working one for every track:
   account's quality, played and recorded through
   [Soloist](https://github.com/spotify/soloist). A track takes about as long as
   it lasts, so this is slower than the other sources. It runs on Linux only.
-- `backend = "direct"` is the same lossless audio, from a decoder of your own:
-  you name a command (its `direct_cmd`) that takes a track and returns its
-  FLAC. Off while `direct_cmd` is empty.
+- `backend = "direct"` is the same lossless audio, taken from the service and finished in-house:
+  it needs your key material (its `direct_keys`); the keystream is built in.
 - `backend = "youtube"` finds the same recording on **YouTube Music** (by ISRC
   first, then by artist, title and length) and downloads it, the way
   [spotDL](https://github.com/spotDL/spotify-downloader) does. It is AAC at
@@ -30,8 +29,8 @@ reads YouTube with yt-dlp, which needs a JavaScript runtime: streamrip fetches
 
 One login, in `state.toml` next to the config, does the downloads and the
 [playlist tools](playlists.md) alike, and it renews itself. The `soloist`
-backend takes it as it is; the `direct` one needs a decoder of your own
-(`direct_cmd`) too, and even then Spotify can refuse the login or a
+backend takes it as it is; the `direct` one pairs the desktop role in the
+same login, and even then Spotify can refuse the login or a
 quality. It needs **an app of
 your own** from Spotify's developer dashboard, and **the account that owns the
 app needs Spotify Premium**: without Premium, Spotify refuses every request. If
@@ -96,17 +95,29 @@ There is nothing else to install.
 
 ### The `direct` backend
 
-This one takes the same lossless audio from a decoder of your own. You name it in
-the config with `direct_cmd`, a command that streamrip runs once per track, as
+This one takes the same lossless audio from the service itself and finishes
+the FLAC in-house. One thing of your own makes it work:
 
-    <direct_cmd>  <track id>
+- `direct_keys`: a directory of files named by the audio file's id, each
+  holding the saved state for that file (`{"state": "<744 bytes hex>"}`).
 
-with the login in the environment variable `STREAMRIP_SPOTIFY_TOKEN`. The decoder
-writes the track's FLAC, whole, to standard output (its own logs, if any, to
-standard error) and exits 0 when it has. streamrip keeps the login and the
-account its own: it hands the decoder a valid one and does not ask it to renew
-it. While `direct_cmd` is empty the backend is off and the audio is YouTube
-Music's.
+The keystream is streamrip's own, in three speeds: a helper the installer
+builds when it finds Go (`~/.local/share/streamrip/keystream/keystream`,
+about a second per track), or without it the built-in one (pure Python, a
+minute or so per track) — or a command of your own that stands in
+(`direct_cmd`), run once per track as
+
+    <direct_cmd>  <state hex>  <dseq hex>  <block count>
+
+writing the keystream to standard output (its own logs, if any, to standard
+error). What it runs on the side is its own business.
+
+The rest is streamrip's: it asks the service which lossless file a track has,
+gets the file's address, reads it in one pass and turns it into the track
+with the keystream. The login is streamrip's too — `streamrip login spotify` also pairs
+the desktop role the lossless endpoints want, and the backend refreshes it
+itself. While `direct_keys` is empty the backend is off and the audio is
+YouTube Music's.
 
 ```bash
 streamrip url https://open.spotify.com/album/<album id>

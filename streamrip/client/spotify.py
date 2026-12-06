@@ -44,6 +44,7 @@ from .client import Client
 from .downloadable import LosslessDownloadable, YtDlpDownloadable
 from .ytmusic import YouTubeMusicMatcher
 lazy from ..config import Config
+lazy from ..rip.spotify_login import pair_desktop
 lazy from . import soloist
 lazy from .direct import DirectBackend
 
@@ -455,9 +456,6 @@ class SpotifyClient(Client):
         # of the two is ever the one on, so these are not in conflict.
         self._soloist_backend = None
         self._direct_backend = None
-        # Whether the missing-decoder warning (see _say_missing_decoder) was
-        # said already: once a run is enough.
-        self._warned_missing_decoder = False
 
     def _lossless(self):
         """This process's lossless backend, if one is the one the config chose:
@@ -501,19 +499,24 @@ class SpotifyClient(Client):
 
     @property
     def direct_backend(self):
-        """This client's direct backend, or None: the backend off, or the
-        decoder not named in the config. It needs no pairing: the decoder
-        brings its own audio."""
+        """This client's direct backend, or None when the backend is off.
+        It needs no pairing: the desktop role's login is part of its own
+        state."""
         c = self.config
-        if c.backend != "direct" or not c.direct_cmd:
+        if c.backend != "direct":
             return None
         if self._direct_backend is None:
-            self._direct_backend = DirectBackend(c, self._direct_token)
+            self._direct_backend = DirectBackend(
+                c,
+                self._direct_token,
+                save=lambda **values: self.global_config.update_logins(
+                    "spotify", values
+                ),
+            )
         return self._direct_backend
 
     def _direct_token(self) -> str:
-        """A fresh access token for the direct decoder, refreshed when it is
-        due and kept in place (the decoder takes it, and does not refresh it)."""
+        """A fresh web-api token, for the parts of the service that take it."""
         return login_token(self.global_config).access_token
 
     async def pair_soloist(self, api_key: str) -> str:
@@ -637,6 +640,12 @@ class SpotifyClient(Client):
             ) from e
         save_login(self.global_config, token)
         self.logged_in = True
+        # The desktop role too, when the direct backend wants it: its service
+        # takes no other login, and a login is the natural moment to pair it.
+        if self.config.backend == "direct":
+            await asyncio.to_thread(
+                pair_desktop, self.global_config, lambda message: print(message)
+            )
 
     async def _fresh_token(self, stale: str | None = None) -> str:
         """An access token that works. `stale` is one that was just rejected.
@@ -864,25 +873,7 @@ class SpotifyClient(Client):
                 return LosslessDownloadable(
                     backend, track_id, track.get("duration_ms") or 0, self.source
                 )
-        self._say_missing_decoder()
         return await self._youtube_downloadable(track)
-
-    def _say_missing_decoder(self) -> None:
-        """One warning a run: the direct backend is on, but its decoder is
-        the owner's to bring -- streamrip comes without one, so until it is
-        named (direct_cmd, docs/spotify.md) the audio is YouTube Music's."""
-        if (
-            self.config.backend == "direct"
-            and not self.config.direct_cmd
-            and not self._warned_missing_decoder
-        ):
-            self._warned_missing_decoder = True
-            logger.warning(
-                "The direct backend is on, but no decoder is named for it "
-                "(direct_cmd is empty): streamrip comes without one. Name "
-                "your own, as docs/spotify.md says; the audio comes from "
-                "YouTube Music."
-            )
 
     async def youtube_downloadable(self, item_id: str):
         """The track's best match on YouTube Music, whatever the backend: the

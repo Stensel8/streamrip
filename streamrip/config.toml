@@ -161,8 +161,9 @@ lower_quality_if_not_available = true
 
 #   "soloist"   Spotify's own lossless audio, played and recorded: needs a
 #               Soloist API key and one pairing, and runs on Linux only for now.
-#   "direct"  Spotify's own lossless audio, from a decoder of your own
-#               (its `direct_cmd` below).
+#   "direct"  Spotify's own lossless audio, taken from the service and finished
+#               in-house:
+#               its `direct_keys` below.
 #   "youtube"   The same recording found on YouTube Music: AAC or MP3.
 # A track a lossless backend can't do is taken from YouTube Music instead.
 # Options: "soloist", "direct", "youtube"
@@ -175,10 +176,17 @@ backend = "soloist"
 # Options: any name
 device_name = "streamrip"
 
-# The decoder the "direct" backend runs, once per track: a command that takes
-# the track's id as its last argument, with the login in
-# STREAMRIP_SPOTIFY_TOKEN, and writes the track's FLAC to standard output
-# (logs, if any, to standard error). Empty: the backend is off.
+# Where the direct backend finds its per-file key material: files named by the
+# audio file's id, each holding the saved state for that file (see
+# docs/spotify.md). Empty: no track can be finished.
+# Options: a directory, or empty
+# direct_keys = ""
+
+# A command that stands in for the direct backend's own keystream, once per
+# track: it takes the state, the d-chain and a block count as its arguments,
+# and writes the keystream to standard output (its own logs, if any, to
+# standard error). Empty: the backend's built-in keystream does the work --
+# a hair slower, and nothing to install.
 # Options: a command, or empty
 # direct_cmd = ""
 

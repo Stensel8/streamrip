@@ -48,6 +48,19 @@ else
 fi
 # QuickJS-ng, which yt-dlp reads YouTube with: fetched now, not at the first download.
 echo "QuickJS-ng: $("$venv_path/bin/python" -c 'from streamrip.client.quickjs import quickjs; print(quickjs() or "could not be fetched")')"
+# The direct backend's fast keystream helper: built now, when Go is around.
+# Without it the backend's built-in keystream does the work, a hair slower.
+helper_dir="$HOME/.local/share/streamrip/keystream"
+if command -v go >/dev/null 2>&1; then
+    mkdir -p "$helper_dir"
+    if (cd "$script_dir/tools/keystream" && go build -trimpath -ldflags="-s -w" -o "$helper_dir/keystream" .); then
+        echo "Keystream helper: $helper_dir/keystream"
+    else
+        echo "Keystream helper: the build failed -- the built-in keystream will do"
+    fi
+else
+    echo "Keystream helper: not built (no Go found) -- the built-in keystream will do"
+fi
 echo
 # A script run via `bash` or `curl | bash` executes in a child process, so it
 # cannot activate a venv in the shell you're typing into -- that one command

@@ -62,11 +62,11 @@ def _soloist(config) -> dict:
 
 
 def _direct(config) -> dict:
-    """What the direct backend says: is it on, and is a decoder named."""
+    """What the direct backend says: is it on, and is it ready."""
     c = config.session.spotify
     return {
         "on": c.backend == "direct",
-        "decoder": bool(c.direct_cmd),
+        "ready": bool(c.direct_keys),
     }
 
 
