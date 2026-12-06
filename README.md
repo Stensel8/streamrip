@@ -9,14 +9,12 @@
 [![Mirror: opencommit.eu](https://img.shields.io/badge/mirror-opencommit.eu-blue)](https://opencommit.eu/Stensel8/streamrip)
 [![Mirror: codetrunk.eu](https://img.shields.io/badge/mirror-codetrunk.eu-blue)](https://repos.codetrunk.eu/Stensel8/streamrip)
 
-**Keep the music you pay for. Take your playlists with you.**
+**Your music library, wherever you go.**
 
-streamrip downloads from Qobuz, Tidal, Deezer, SoundCloud and Spotify, and moves
-your playlists between Spotify, Tidal and CSV. From the command line or in your
-browser.
+streamrip helps you transfer and organize your playlists between streaming services and CSV files. Use it from the command line or in your browser. Its goal is to make managing your music easy, with high-quality downloads and accurate tags for the music you enjoy. This solves the problem of losing access to your music when a service raises its prices, drops your favorite album, or goes out of business. It also helps you move your playlists between services, so you can take your music with you.
 
 > [!IMPORTANT]
-> GitHub has taken repositories down before, so streamrip lives in three places.
+> GitHub has been very unreliable lately, so streamrip lives in three places.
 > Bookmark them:
 > - **[opencommit.eu/Stensel8/streamrip](https://opencommit.eu/Stensel8/streamrip)**
 >   is the main one. Development and dependency updates happen there.
@@ -27,10 +25,7 @@ browser.
 
 > [!NOTE]
 > This is a fork of [nathom/streamrip](https://github.com/nathom/streamrip) that
-> I keep working and up to date ([what changed](CHANGELOG.md)). It needs the
-> latest stable Python. Streaming services change their APIs without warning,
-> so things do break now and then. Issues and pull requests go to
-> opencommit.eu: the other two are copies.
+> I keep working and up to date. It contains fixes and improvements on top of upstream.
 
 > [!CAUTION]
 > `pip install streamrip`, the AUR package and `brew install streamrip` all

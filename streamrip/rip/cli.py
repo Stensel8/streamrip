@@ -511,7 +511,7 @@ def rip(
     no_ssl_verify,
     verbose,
 ):
-    """Keep the music you pay for. Take your playlists with you.
+    """Your music library, wherever you go.
 
     streamrip downloads from Qobuz, Tidal, Deezer, SoundCloud and Spotify, and
     moves your playlists between Spotify, Tidal and CSV.
