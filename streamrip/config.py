@@ -120,9 +120,6 @@ class SpotifyConfig(ServiceLimits):
     backend: str = "soloist"
     device_name: str = "streamrip"
     soloist_api_key: str = ""
-    # Where the direct backend finds its per-file key material: files named
-    # by the audio file's id, each holding the captured state for that file.
-    direct_keys: str = ""
     # The desktop role's own login: the one the lossless endpoints accept,
     # paired by `streamrip login spotify` and refreshed from here.
     desktop_access_token: str = ""

@@ -11,9 +11,9 @@ working one for every track:
   account's quality, played and recorded through
   [Soloist](https://github.com/spotify/soloist). A track takes about as long as
   it lasts, so this is slower than the other sources. It runs on Linux only.
-- `backend = "direct"` is the same lossless audio, taken from the service and finished in-house:
-  it needs your key material (its `direct_keys`); the download side is one
-  small tool the installer builds.
+- `backend = "direct"` is the same lossless audio, taken from the service and
+  finished in-house by one small tool the installer builds; there is nothing to
+  set up beyond the login.
 - `backend = "youtube"` finds the same recording on **YouTube Music** (by ISRC
   first, then by artist, title and length) and downloads it, the way
   [spotDL](https://github.com/spotDL/spotify-downloader) does. It is AAC at
@@ -97,19 +97,17 @@ There is nothing else to install.
 ### The `direct` backend
 
 This one takes the same lossless audio from the service itself and finishes
-the FLAC in-house. Two things make it work, and `streamrip verify` says which
-one is missing:
-
-- The tool the installer builds when it finds Go
-  (`~/.local/share/streamrip/rip/rip`). Without it — no Go at the install,
-  or the build failed — the backend is off and the audio is YouTube Music's.
-- `direct_keys`: a directory of files named by the audio file's id, each
-  holding the saved state for that file (`{"state": "<744 bytes hex>"}`).
+the FLAC in-house. One thing makes it work, and `streamrip verify` says if it
+is missing: the tool the installer builds when it finds Go
+(`~/.local/share/streamrip/rip/rip`). Without it — no Go at the install, or the
+build failed — the backend is off and the audio is YouTube Music's.
 
 The tool takes and finishes each track in one pass, fast; streamrip hands it
-the track, the login and the key material, and says its progress. The login
-is streamrip's too — `streamrip login spotify` also pairs the desktop role
-the lossless endpoints want, and the backend refreshes it itself.
+the track and the login, and says its progress. What the tool works out for a
+file it works out once and keeps in `~/.local/share/streamrip/keys`, its own
+business: nothing for you to name, fill or look after. The login is
+streamrip's too — `streamrip login spotify` also pairs the desktop role the
+lossless endpoints want, and the backend refreshes it itself.
 
 ```bash
 streamrip url https://open.spotify.com/album/<album id>
@@ -136,7 +134,7 @@ Spotify limits what apps like this can do:
 
 The options are in the `[spotify]` section of `streamrip config open`:
 `backend` (`soloist`, `direct`, or `youtube`); `device_name` for the
-`soloist` backend and `direct_keys` for the `direct` one; and
+`soloist` backend; and
 `audio_format` (`m4a` or `mp3`), `audio_bitrate` (only
 used when audio has to be re-encoded) and `match_videos` (accept an official
 video when YouTube Music has no matching song; turn it off to be strict) for the

@@ -26,10 +26,8 @@ URI = f"spotify:track:{TRACK}"
 SILENCE = Path(__file__).parent / "silence.flac"
 
 
-def _config(direct_keys=""):
-    config = Config.defaults()
-    config.session.spotify.direct_keys = direct_keys
-    return config
+def _config():
+    return Config.defaults()
 
 
 class FakeToken:
@@ -47,7 +45,7 @@ with open({str(log)!r}, "w") as f:
     json.dump({{
         "argv": sys.argv[1:],
         "token": os.environ.get("STREAMRIP_SPOTIFY_TOKEN"),
-        "keys": os.environ.get("STREAMRIP_DIRECT_KEYS"),
+        "keys": os.environ.get("STREAMRIP_KEYS_DIR"),
     }}, f)
 {body}"""
     )
@@ -65,10 +63,9 @@ RUNS = (
 
 @pytest.fixture
 def direct(tmp_path, monkeypatch):
-    """A config with keys named and a desktop login in place, the backend,
-    and the stand-in tool installed as the one the backend runs."""
-    (tmp_path / "keys").mkdir()
-    config = _config(direct_keys=str(tmp_path / "keys"))
+    """A config with a desktop login in place, the backend, and the stand-in
+    tool installed as the one the backend runs."""
+    config = _config()
     spotify = config.session.spotify
     spotify.desktop_access_token = "DESKTOP-1"
     spotify.desktop_token_expiry = str(int(time.time()) + 3600)
@@ -109,12 +106,13 @@ def test_the_tool_is_handed_the_track_the_duration_and_the_out_path(direct, tmp_
     assert out.read_bytes() == SILENCE.read_bytes()
 
 
-def test_the_tool_is_handed_the_login_and_the_keys(direct, tmp_path):
-    config, backend, log = direct
+def test_the_tool_is_handed_the_login_and_keeps_its_own_key_material(direct, tmp_path):
+    """The key material is the tool's own: streamrip names no directory for it."""
+    _config, backend, log = direct
     backend.capture(URI, 0.25, tmp_path / "track.flac", lambda n: None)
     said = json.loads(log.read_text())
     assert said["token"] == "DESKTOP-1"
-    assert Path(said["keys"]) == Path(config.session.spotify.direct_keys)
+    assert said["keys"] is None
 
 
 def test_the_tool_says_its_progress_and_the_report_gets_the_deltas(direct, tmp_path):
@@ -160,16 +158,6 @@ def test_a_tool_that_says_nothing_is_reported_by_its_exit_code(
     )
     with pytest.raises(NonStreamableError, match="exited with 7"):
         backend.capture(URI, 0.25, tmp_path / "t.flac", lambda n: None)
-
-
-def test_a_track_without_a_keys_directory_is_refused_before_the_tool_runs(
-    direct, tmp_path
-):
-    config, backend, log = direct
-    config.session.spotify.direct_keys = "  "
-    with pytest.raises(NonStreamableError, match="keys directory"):
-        backend.capture(URI, 0.25, tmp_path / "t.flac", lambda n: None)
-    assert not log.exists()
 
 
 # --- a run stopped, a run too slow --------------------------------------------------

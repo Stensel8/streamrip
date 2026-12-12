@@ -228,7 +228,7 @@ async def test_direct_without_its_tool_says_the_installer_builds_it(
     Music's until the tool is there, and `streamrip verify` says so."""
     log_in_to_spotify(config, monkeypatch, reply={"product": "premium"})
     c = config.session.spotify
-    c.backend, c.direct_keys = "direct", str(tmp_path / "keys")
+    c.backend = "direct"
     monkeypatch.setattr(verify_module, "tool_ready", lambda: False)
     (found,) = await verify_module.verify(config, ("spotify",))
     assert found.state == "ok"
@@ -260,28 +260,15 @@ async def test_a_soloist_pairing_that_is_gone_says_so(config, monkeypatch, tmp_p
     assert "login spotify" in found.hint
 
 
-async def test_direct_without_keys_says_to_point_at_them(config, monkeypatch, tmp_path):
-    """The tool is there; the key material is still the owner's, and
-    `streamrip verify` says so when it is missing."""
-    log_in_to_spotify(config, monkeypatch, reply={"product": "premium"})
-    monkeypatch.setattr(verify_module, "tool_ready", lambda: True)
-    c = config.session.spotify
-    c.backend, c.direct_keys = "direct", ""
-    (found,) = await verify_module.verify(config, ("spotify",))
-    assert found.state == "ok"
-    assert "direct_keys" in found.hint
-    assert "docs/spotify.md" in found.hint
-    assert found.formats == "AAC or MP3 (from YouTube Music)"
-
-
-async def test_direct_with_its_tool_and_keys_is_silent_about_it(
+async def test_direct_asks_nothing_of_its_owner_beyond_the_login(
     config, monkeypatch, tmp_path
 ):
+    """The tool is there, so nothing is missing: the key material is the
+    tool's own business, and verify has nothing to warn about."""
     log_in_to_spotify(config, monkeypatch, reply={"product": "premium"})
     monkeypatch.setattr(verify_module, "tool_ready", lambda: True)
     c = config.session.spotify
     c.backend = "direct"
-    c.direct_keys = str(tmp_path / "keys")
     (found,) = await verify_module.verify(config, ("spotify",))
     assert found.state == "ok"
     assert found.hint == ""

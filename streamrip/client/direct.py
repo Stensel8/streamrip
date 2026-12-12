@@ -7,10 +7,9 @@ service and turns it into the track's FLAC with the user's key material.
 The work itself is one small tool the installer builds (`client/rip`, in Go):
 streamrip hands it the track, the login and the key material, and it takes
 the file and finishes it in one pass, reporting its progress as it goes. The
-tables it works from are built into it, so it needs nothing beside it.
-Without the tool -- no Go at the install, or the keys directory not named
-(the `direct_keys` of the config, one file per track) -- the backend is off,
-and the audio is YouTube Music's.
+tables it works from, and the key material it has worked out, are its own,
+so it needs nothing beside it. Without the tool -- no Go at the install --
+the backend is off, and the audio is YouTube Music's.
 """
 
 from __future__ import annotations
@@ -43,8 +42,7 @@ class DirectBackend:
     def __init__(
         self, config, token: Callable[[], str], *, deadline_for=None, save=None
     ):
-        # The config's [spotify] section: the keys directory is read from it
-        # per track, from disk.
+        # The config's [spotify] section: the desktop login is read from it.
         self.config = config
         # A fresh web-api token, when one is due: what the service's own
         # requests fall back to when the desktop role is not logged in.
@@ -67,8 +65,8 @@ class DirectBackend:
         return tool_ready()
 
     def paired(self) -> bool:
-        """Always: there is nothing to pair. Whether the tool and the keys
-        directory actually work is per-track knowledge."""
+        """Always: there is nothing to pair. Whether the tool actually works
+        is per-track knowledge."""
         return True
 
     def estimate_size(self, duration_s: float) -> int:
@@ -105,7 +103,6 @@ class DirectBackend:
         env = {
             **os.environ,
             "STREAMRIP_SPOTIFY_TOKEN": desktop_token(self.config, self._save),
-            "STREAMRIP_DIRECT_KEYS": str(self._keys_dir()),
         }
         process = subprocess.Popen(
             [str(RIP_TOOL), track_id, str(duration_s), str(out_path)],
@@ -150,14 +147,6 @@ class DirectBackend:
     def _check_stop(self, stop) -> None:
         if stop and stop.is_set():
             raise _CancelledError()
-
-    def _keys_dir(self) -> Path:
-        keys = self.config.direct_keys.strip()
-        if not keys:
-            raise NonStreamableError(
-                "[direct] no keys directory is named for the direct backend"
-            )
-        return Path(keys).expanduser()
 
     def _deadline_remaining(self) -> float | None:
         if self._deadline is None:

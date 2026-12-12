@@ -2,10 +2,10 @@
 //
 //	rip <track id> <duration s> <out path>
 //
-// The login (the desktop role's access token) and the key material (the
-// keys directory) come in through the environment: STREAMRIP_SPOTIFY_TOKEN
-// and STREAMRIP_DIRECT_KEYS. The tables the cipher works from are built
-// into the tool (tables_gen.go): one binary needs nothing beside it.
+// The login (the desktop role's access token) comes in through the
+// environment: STREAMRIP_SPOTIFY_TOKEN. The key material and the tables the
+// cipher works from are the tool's own (keystate.go, tables_gen.go): one
+// binary, and nothing beside it that the user has to keep.
 //
 // Exit: 0 the file is the track's. 2 usage. 3 the track has no lossless
 // file. 4 the track's key material is missing. 5 the login is stale.
@@ -48,12 +48,6 @@ func main() {
 		say("no login in STREAMRIP_SPOTIFY_TOKEN")
 		os.Exit(5)
 	}
-	keysDir := os.Getenv("STREAMRIP_DIRECT_KEYS")
-	if keysDir == "" {
-		say("no keys directory in STREAMRIP_DIRECT_KEYS")
-		os.Exit(4)
-	}
-
 	client := newClient()
 
 	file, err := whichLossless(client, token, trackID)
@@ -61,7 +55,7 @@ func main() {
 		exitFor(err)
 	}
 
-	state, err := keyState(keysDir, file.fileID)
+	state, err := keyState(file.fileID)
 	if err != nil {
 		say(err.Error())
 		os.Exit(4)
@@ -156,13 +150,13 @@ type wrongKeys struct{}
 
 func (*wrongKeys) Error() string { return "the key material is wrong" }
 
-// keyState reads the track's saved state from the keys directory.
-func keyState(keysDir string, fileID []byte) ([]byte, error) {
-	path := filepath.Join(keysDir, hex.EncodeToString(fileID)+".json")
+// keyState is the state this file's audio is wrapped with: kept per file id,
+// read from the tool's own cache.
+func keyState(fileID []byte) ([]byte, error) {
+	path := filepath.Join(keptStates(), hex.EncodeToString(fileID)+".json")
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("no key material for %x: save its state once as %s",
-			fileID, path)
+		return nil, fmt.Errorf("no key material for %x: %s is missing", fileID, path)
 	}
 	var entry struct {
 		State string `json:"state"`

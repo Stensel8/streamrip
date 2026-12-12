@@ -7,7 +7,7 @@ upstream issues and pull requests.
 
 A third Spotify audio backend, the backends named for what they are, and a clean stop of the web server.
 
-- feat: a `direct` Spotify backend: Spotify's own lossless audio, taken from the service and finished in-house, with your key material (`direct_keys`); the download side is one small tool the installer builds when it finds Go
+- feat: a `direct` Spotify backend: Spotify's own lossless audio, taken from the service and finished in-house, by one small tool the installer builds when it finds Go; nothing else to set up
 - feat: `backend` is now `soloist`, `direct`, or `youtube`; the old `spotify` value means `soloist` and is saved that way
 - docs: the Spotify page follows the new backend names
 - fix: Ctrl+C on `streamrip web` stops the download it interrupts, and closes what that had open: no more aiohttp `ClientSession` traceback as the process ends

@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"encoding/hex"
+	"path/filepath"
 	"testing"
 )
 
@@ -98,5 +99,20 @@ func TestUndoMakesTheKnownBlocks(t *testing.T) {
 	}
 	if !bytes.Equal(plain, want) {
 		t.Fatalf("the first blocks are not the known ones:\n got: %x\nwant: %x", plain, want)
+	}
+}
+
+func TestTheKeyMaterialLivesUnderTheUsersData(t *testing.T) {
+	t.Setenv("STREAMRIP_KEYS_DIR", "")
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	want := filepath.Join(home, ".local", "share", "streamrip", "keys")
+	if got := keptStates(); got != want {
+		t.Fatalf("keptStates() = %q, want %q", got, want)
+	}
+	// Naming another one is for tests, and it wins.
+	t.Setenv("STREAMRIP_KEYS_DIR", "/tmp/elsewhere")
+	if got := keptStates(); got != "/tmp/elsewhere" {
+		t.Fatalf("keptStates() = %q, want the named one", got)
 	}
 }

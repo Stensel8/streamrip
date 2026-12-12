@@ -67,7 +67,7 @@ def _direct(config) -> dict:
     c = config.session.spotify
     return {
         "on": c.backend == "direct",
-        "ready": bool(c.direct_keys) and tool_ready(),
+        "ready": tool_ready(),
     }
 
 

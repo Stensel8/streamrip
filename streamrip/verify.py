@@ -77,12 +77,6 @@ def _spotify_hint(config: Config) -> str:
         )
     if c.backend == "soloist" and c.soloist_api_key and not SoloistBackend(c).paired():
         return "the Soloist pairing is gone: streamrip login spotify pairs it again"
-    if c.backend == "direct" and not c.direct_keys:
-        return (
-            "the direct backend is on, but no keys directory is named for "
-            "it (direct_keys is empty): without it a track cannot be finished. "
-            "Point it at yours, as docs/spotify.md says"
-        )
     return ""
 
 
@@ -90,7 +84,7 @@ def _spotify_files(config: Config) -> str:
     """What a Spotify link gives: Spotify's own lossless when a lossless
     backend is set up."""
     c = config.session.spotify
-    lossless = (c.backend == "direct" and tool_ready() and c.direct_keys) or (
+    lossless = (c.backend == "direct" and tool_ready()) or (
         c.backend == "soloist" and c.soloist_api_key and SoloistBackend(c).paired()
     )
     if lossless:
