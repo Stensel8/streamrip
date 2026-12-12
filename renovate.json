@@ -31,56 +31,56 @@
   "customManagers": [
     {
       "customType": "regex",
-      "fileMatch": ["**/webroot/**/*.css", "**/webroot/**/*.js", "**/assets/**/*.css", "**/assets/**/*.js", "**/vendor/**/*.css", "**/vendor/**/*.js", "**/static/**/*.css", "**/static/**/*.js"],
+      "managerFilePatterns": ["**/webroot/**/*.css", "**/webroot/**/*.js", "**/assets/**/*.css", "**/assets/**/*.js", "**/vendor/**/*.css", "**/vendor/**/*.js", "**/static/**/*.css", "**/static/**/*.js"],
       "matchStrings": ["Bootstrap\\s+v(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "datasourceTemplate": "npm",
       "depNameTemplate": "bootstrap"
     },
     {
       "customType": "regex",
-      "fileMatch": ["**/webroot/**/*.css", "**/webroot/**/*.js", "**/assets/**/*.css", "**/assets/**/*.js", "**/vendor/**/*.css", "**/vendor/**/*.js", "**/static/**/*.css", "**/static/**/*.js"],
+      "managerFilePatterns": ["**/webroot/**/*.css", "**/webroot/**/*.js", "**/assets/**/*.css", "**/assets/**/*.js", "**/vendor/**/*.css", "**/vendor/**/*.js", "**/static/**/*.css", "**/static/**/*.js"],
       "matchStrings": ["Bootstrap Icons\\s+v(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "datasourceTemplate": "npm",
       "depNameTemplate": "bootstrap-icons"
     },
     {
       "customType": "regex",
-      "fileMatch": ["**/webroot/**/*.css", "**/webroot/**/*.js", "**/assets/**/*.css", "**/assets/**/*.js", "**/vendor/**/*.css", "**/vendor/**/*.js", "**/static/**/*.css", "**/static/**/*.js"],
+      "managerFilePatterns": ["**/webroot/**/*.css", "**/webroot/**/*.js", "**/assets/**/*.css", "**/assets/**/*.js", "**/vendor/**/*.css", "**/vendor/**/*.js", "**/static/**/*.css", "**/static/**/*.js"],
       "matchStrings": ["Swiper\\s+(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "datasourceTemplate": "npm",
       "depNameTemplate": "swiper"
     },
     {
       "customType": "regex",
-      "fileMatch": ["**/webroot/**/*.css", "**/webroot/**/*.js", "**/assets/**/*.css", "**/assets/**/*.js", "**/vendor/**/*.css", "**/vendor/**/*.js", "**/static/**/*.css", "**/static/**/*.js"],
+      "managerFilePatterns": ["**/webroot/**/*.css", "**/webroot/**/*.js", "**/assets/**/*.css", "**/assets/**/*.js", "**/vendor/**/*.css", "**/vendor/**/*.js", "**/static/**/*.css", "**/static/**/*.js"],
       "matchStrings": ["Remix Icon\\s+v(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "datasourceTemplate": "npm",
       "depNameTemplate": "remixicon"
     },
     {
       "customType": "regex",
-      "fileMatch": ["**/webroot/**/*.css", "**/webroot/**/*.js", "**/assets/**/*.css", "**/assets/**/*.js", "**/vendor/**/*.css", "**/vendor/**/*.js", "**/static/**/*.css", "**/static/**/*.js"],
+      "managerFilePatterns": ["**/webroot/**/*.css", "**/webroot/**/*.js", "**/assets/**/*.css", "**/assets/**/*.js", "**/vendor/**/*.css", "**/vendor/**/*.js", "**/static/**/*.css", "**/static/**/*.js"],
       "matchStrings": ["jQuery\\s+v(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "datasourceTemplate": "npm",
       "depNameTemplate": "jquery"
     },
     {
       "customType": "regex",
-      "fileMatch": ["**/webroot/**/*.css", "**/webroot/**/*.js", "**/assets/**/*.css", "**/assets/**/*.js", "**/vendor/**/*.css", "**/vendor/**/*.js", "**/static/**/*.css", "**/static/**/*.js"],
+      "managerFilePatterns": ["**/webroot/**/*.css", "**/webroot/**/*.js", "**/assets/**/*.css", "**/assets/**/*.js", "**/vendor/**/*.css", "**/vendor/**/*.js", "**/static/**/*.css", "**/static/**/*.js"],
       "matchStrings": ["Isotope PACKAGED\\s+v(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "datasourceTemplate": "npm",
       "depNameTemplate": "isotope-layout"
     },
     {
       "customType": "regex",
-      "fileMatch": ["**/webroot/**/*.css", "**/webroot/**/*.js", "**/assets/**/*.css", "**/assets/**/*.js", "**/vendor/**/*.css", "**/vendor/**/*.js", "**/static/**/*.css", "**/static/**/*.js"],
+      "managerFilePatterns": ["**/webroot/**/*.css", "**/webroot/**/*.js", "**/assets/**/*.css", "**/assets/**/*.js", "**/vendor/**/*.css", "**/vendor/**/*.js", "**/static/**/*.css", "**/static/**/*.js"],
       "matchStrings": ["Waypoints - (?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "datasourceTemplate": "npm",
       "depNameTemplate": "waypoints"
     },
     {
       "customType": "regex",
-      "fileMatch": ["**/webroot/**/*.css", "**/webroot/**/*.js", "**/assets/**/*.css", "**/assets/**/*.js", "**/vendor/**/*.css", "**/vendor/**/*.js", "**/static/**/*.css", "**/static/**/*.js"],
+      "managerFilePatterns": ["**/webroot/**/*.css", "**/webroot/**/*.js", "**/assets/**/*.css", "**/assets/**/*.js", "**/vendor/**/*.css", "**/vendor/**/*.js", "**/static/**/*.css", "**/static/**/*.js"],
       "matchStrings": ["popperjs/core\\s+v(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "datasourceTemplate": "npm",
       "depNameTemplate": "@popperjs/core"
