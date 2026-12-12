@@ -8,6 +8,7 @@ from click.testing import CliRunner
 from streamrip import verify as verify_module
 from streamrip.accounts import Accounts
 from streamrip.client import QobuzClient
+from streamrip.client import soloist as soloist_module
 from streamrip.client import spotify as spotify_module
 from streamrip.client.qobuz import BLOCKED
 from streamrip.config import Config, set_user_defaults
@@ -234,6 +235,29 @@ async def test_direct_without_its_tool_says_the_installer_builds_it(
     assert "not built" in found.hint
     assert "install.sh" in found.hint
     assert found.formats == "AAC or MP3 (from YouTube Music)"
+
+
+async def test_a_soloist_pairing_that_is_gone_says_so(config, monkeypatch, tmp_path):
+    """The session folder can be there while Soloist's credentials are not:
+    verify says so instead of calling the login fine."""
+    log_in_to_spotify(config, monkeypatch, reply={"product": "premium"})
+    (tmp_path / "cache" / "Users").mkdir(parents=True)
+    monkeypatch.setattr(
+        soloist_module.SoloistBackend,
+        "_data_dir",
+        staticmethod(lambda: tmp_path),
+    )
+    marker = tmp_path / "needs-pairing"
+    marker.write_text("")
+    monkeypatch.setattr(soloist_module, "NEEDS_PAIRING", marker)
+    c = config.session.spotify
+    c.backend, c.soloist_api_key = "soloist", "spak_test"
+
+    (found,) = await verify_module.verify(config, ("spotify",))
+
+    assert found.state == "ok"
+    assert "pairing is gone" in found.hint
+    assert "login spotify" in found.hint
 
 
 async def test_direct_without_keys_says_to_point_at_them(config, monkeypatch, tmp_path):

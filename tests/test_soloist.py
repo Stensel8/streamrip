@@ -832,3 +832,49 @@ async def test_nothing_is_asked_where_it_cannot_be_used(prompter, monkeypatch, w
     await prompter._offer_spotify_backend()
 
     prompter.client.pair_soloist.assert_not_awaited()
+
+
+def test_a_pairing_that_is_gone_is_not_paired(monkeypatch, backend, tmp_path):
+    """The session folder can be there while Soloist says the credentials are
+    not: the marker its own refusal leaves is what the app reads."""
+    (tmp_path / "cache" / "Users").mkdir(parents=True)
+    monkeypatch.setattr(SoloistBackend, "_data_dir", staticmethod(lambda: tmp_path))
+    marker = tmp_path / "needs-pairing"
+    monkeypatch.setattr(soloist, "NEEDS_PAIRING", marker)
+
+    assert backend.paired() is True
+    backend._forget_pairing()
+    assert backend.paired() is False
+
+
+def test_a_play_that_lost_the_pairing_says_so_and_marks_it(
+    play, backend, monkeypatch, tmp_path
+):
+    marker = tmp_path / "needs-pairing"
+    monkeypatch.setattr(soloist, "NEEDS_PAIRING", marker)
+    said = ["--single-track requires stored credentials \u2014 run with --pair first"]
+
+    with pytest.raises(NonStreamableError, match="pairing is gone"):
+        play(process(said, rc=1))
+    assert marker.exists()
+
+
+def test_a_gone_pairing_is_not_played_through_again(backend, monkeypatch, tmp_path):
+    """The next track is given up at once, not after a real-time refusal."""
+    marker = tmp_path / "needs-pairing"
+    marker.write_text("")
+    monkeypatch.setattr(soloist, "NEEDS_PAIRING", marker)
+
+    with pytest.raises(NonStreamableError, match="pairing is gone"):
+        backend.capture(URI, 135.0, tmp_path / "t.flac", lambda n: None)
+
+
+def test_a_pairing_that_works_clears_the_marker(monkeypatch, backend, tmp_path):
+    marker = tmp_path / "needs-pairing"
+    marker.write_text("")
+    monkeypatch.setattr(soloist, "NEEDS_PAIRING", marker)
+    lines = ["running", "logged in as someone", "pairing complete"]
+    monkeypatch.setattr(soloist, "start_cmd", lambda cmd, quiet=False: process(lines))
+
+    assert backend.pair() == "someone"
+    assert not marker.exists()

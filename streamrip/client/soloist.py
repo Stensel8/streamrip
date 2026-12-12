@@ -105,6 +105,11 @@ BUSY_WAIT = 15.0
 BUSY_TRIES = 20
 # How long a pairing waits for someone to pick the device in the Spotify app.
 PAIR_WAIT = 600.0
+# A Soloist that lost its pairing refuses every play, in real time, until it
+# is paired again. One refusal leaves this marker, so the accounts page and
+# verify say so, and the next track does not wait through another play.
+NEEDS_PAIRING = Path.home() / ".local" / "share" / "streamrip" / "soloist.needs-pairing"
+
 UNSUPPORTED_PLATFORM = (
     "Spotify's own audio is not supported on this platform yet; "
     "the audio comes from YouTube Music"
@@ -402,9 +407,12 @@ class SoloistBackend:
         return Path(base) / "soloist"
 
     def paired(self) -> bool:
-        """Whether a pairing was already stored: the session lives under
-        <data dir>/cache/Users. A heuristic only -- playback is the check."""
-        return (self._data_dir() / "cache" / "Users").is_dir()
+        """Whether a pairing is stored, and not known to be gone: the session
+        lives under <data dir>/cache/Users, and a Soloist that refused a play
+        with "requires stored credentials" leaves a marker (see `_forget`)."""
+        return (
+            self._data_dir() / "cache" / "Users"
+        ).is_dir() and not NEEDS_PAIRING.exists()
 
     def set_prefs(self) -> None:
         """Soloist's quality and normalization (see PREFS), in the prefs of
@@ -448,6 +456,7 @@ class SoloistBackend:
             raise AuthenticationError(
                 f"Spotify did not accept the pairing (exit {rc}): {self._said(lines)}"
             )
+        NEEDS_PAIRING.unlink(missing_ok=True)  # it works again
         return username
 
     # --- the play and the record ---------------------------------------------------
@@ -478,6 +487,10 @@ class SoloistBackend:
         """
         if not self.supported:
             raise NonStreamableError(UNSUPPORTED_PLATFORM)
+        if NEEDS_PAIRING.exists():
+            raise NonStreamableError(
+                "Soloist's pairing is gone: streamrip login spotify pairs it again"
+            )
         if uri.rsplit(":", 1)[-1] in self.refused:
             # Played again, it would fail the same way, in real time.
             raise NonStreamableError("Spotify already refused to play this track")
@@ -521,6 +534,12 @@ class SoloistBackend:
                 raise self._refuse(
                     uri, "even a fresh Soloist build will not play the track"
                 ) from e
+
+    @staticmethod
+    def _forget_pairing() -> None:
+        """Remember that Soloist's pairing is gone, until it is paired again."""
+        NEEDS_PAIRING.parent.mkdir(parents=True, exist_ok=True)
+        NEEDS_PAIRING.write_text("")
 
     def _refuse(self, uri: str, reason: str) -> NonStreamableError:
         """A track Spotify will not play: recorded, and not asked again."""
@@ -566,6 +585,13 @@ class SoloistBackend:
             if rc != 0 and any(BUSY in line for line in lines):
                 raise _BusyError
             if rc != 0:
+                if any("requires stored credentials" in line for line in lines):
+                    self._forget_pairing()
+                    raise self._refuse(
+                        uri,
+                        "Soloist's pairing is gone: streamrip login spotify "
+                        "pairs it again",
+                    )
                 raise self._refuse(
                     uri,
                     f"Soloist did not play the track (exit {rc}): {self._said(lines)}",

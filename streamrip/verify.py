@@ -75,6 +75,8 @@ def _spotify_hint(config: Config) -> str:
             "builds it when it finds Go; without it the audio is YouTube "
             "Music's"
         )
+    if c.backend == "soloist" and c.soloist_api_key and not SoloistBackend(c).paired():
+        return "the Soloist pairing is gone: streamrip login spotify pairs it again"
     if c.backend == "direct" and not c.direct_keys:
         return (
             "the direct backend is on, but no keys directory is named for "
