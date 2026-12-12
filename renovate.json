@@ -77,14 +77,8 @@
     {
       "customType": "regex",
       "managerFilePatterns": [
-        "**/webroot/**/*.css",
-        "**/webroot/**/*.js",
-        "**/assets/**/*.css",
-        "**/assets/**/*.js",
-        "**/vendor/**/*.css",
-        "**/vendor/**/*.js",
-        "**/static/**/*.css",
-        "**/static/**/*.js"
+        "/(^|/)(webroot|assets|vendor|static)/.+\\.css$/",
+        "/(^|/)(webroot|assets|vendor|static)/.+\\.js$/"
       ],
       "matchStrings": [
         "Bootstrap\\s+v(?<currentValue>\\d+\\.\\d+\\.\\d+)"
@@ -95,14 +89,8 @@
     {
       "customType": "regex",
       "managerFilePatterns": [
-        "**/webroot/**/*.css",
-        "**/webroot/**/*.js",
-        "**/assets/**/*.css",
-        "**/assets/**/*.js",
-        "**/vendor/**/*.css",
-        "**/vendor/**/*.js",
-        "**/static/**/*.css",
-        "**/static/**/*.js"
+        "/(^|/)(webroot|assets|vendor|static)/.+\\.css$/",
+        "/(^|/)(webroot|assets|vendor|static)/.+\\.js$/"
       ],
       "matchStrings": [
         "Bootstrap Icons\\s+v(?<currentValue>\\d+\\.\\d+\\.\\d+)"
@@ -113,14 +101,8 @@
     {
       "customType": "regex",
       "managerFilePatterns": [
-        "**/webroot/**/*.css",
-        "**/webroot/**/*.js",
-        "**/assets/**/*.css",
-        "**/assets/**/*.js",
-        "**/vendor/**/*.css",
-        "**/vendor/**/*.js",
-        "**/static/**/*.css",
-        "**/static/**/*.js"
+        "/(^|/)(webroot|assets|vendor|static)/.+\\.css$/",
+        "/(^|/)(webroot|assets|vendor|static)/.+\\.js$/"
       ],
       "matchStrings": [
         "Swiper\\s+(?<currentValue>\\d+\\.\\d+\\.\\d+)"
@@ -131,14 +113,8 @@
     {
       "customType": "regex",
       "managerFilePatterns": [
-        "**/webroot/**/*.css",
-        "**/webroot/**/*.js",
-        "**/assets/**/*.css",
-        "**/assets/**/*.js",
-        "**/vendor/**/*.css",
-        "**/vendor/**/*.js",
-        "**/static/**/*.css",
-        "**/static/**/*.js"
+        "/(^|/)(webroot|assets|vendor|static)/.+\\.css$/",
+        "/(^|/)(webroot|assets|vendor|static)/.+\\.js$/"
       ],
       "matchStrings": [
         "Remix Icon\\s+v(?<currentValue>\\d+\\.\\d+\\.\\d+)"
@@ -149,14 +125,8 @@
     {
       "customType": "regex",
       "managerFilePatterns": [
-        "**/webroot/**/*.css",
-        "**/webroot/**/*.js",
-        "**/assets/**/*.css",
-        "**/assets/**/*.js",
-        "**/vendor/**/*.css",
-        "**/vendor/**/*.js",
-        "**/static/**/*.css",
-        "**/static/**/*.js"
+        "/(^|/)(webroot|assets|vendor|static)/.+\\.css$/",
+        "/(^|/)(webroot|assets|vendor|static)/.+\\.js$/"
       ],
       "matchStrings": [
         "jQuery\\s+v(?<currentValue>\\d+\\.\\d+\\.\\d+)"
@@ -167,14 +137,8 @@
     {
       "customType": "regex",
       "managerFilePatterns": [
-        "**/webroot/**/*.css",
-        "**/webroot/**/*.js",
-        "**/assets/**/*.css",
-        "**/assets/**/*.js",
-        "**/vendor/**/*.css",
-        "**/vendor/**/*.js",
-        "**/static/**/*.css",
-        "**/static/**/*.js"
+        "/(^|/)(webroot|assets|vendor|static)/.+\\.css$/",
+        "/(^|/)(webroot|assets|vendor|static)/.+\\.js$/"
       ],
       "matchStrings": [
         "Isotope PACKAGED\\s+v(?<currentValue>\\d+\\.\\d+\\.\\d+)"
@@ -185,14 +149,8 @@
     {
       "customType": "regex",
       "managerFilePatterns": [
-        "**/webroot/**/*.css",
-        "**/webroot/**/*.js",
-        "**/assets/**/*.css",
-        "**/assets/**/*.js",
-        "**/vendor/**/*.css",
-        "**/vendor/**/*.js",
-        "**/static/**/*.css",
-        "**/static/**/*.js"
+        "/(^|/)(webroot|assets|vendor|static)/.+\\.css$/",
+        "/(^|/)(webroot|assets|vendor|static)/.+\\.js$/"
       ],
       "matchStrings": [
         "Waypoints - (?<currentValue>\\d+\\.\\d+\\.\\d+)"
@@ -203,14 +161,8 @@
     {
       "customType": "regex",
       "managerFilePatterns": [
-        "**/webroot/**/*.css",
-        "**/webroot/**/*.js",
-        "**/assets/**/*.css",
-        "**/assets/**/*.js",
-        "**/vendor/**/*.css",
-        "**/vendor/**/*.js",
-        "**/static/**/*.css",
-        "**/static/**/*.js"
+        "/(^|/)(webroot|assets|vendor|static)/.+\\.css$/",
+        "/(^|/)(webroot|assets|vendor|static)/.+\\.js$/"
       ],
       "matchStrings": [
         "popperjs/core\\s+v(?<currentValue>\\d+\\.\\d+\\.\\d+)"
