@@ -17,7 +17,7 @@ streamrip_path="$venv_path/bin/streamrip"
 
 # uv's installer: its release, and the sha256 it must have (Patchbot keeps both
 # current). A changed file is not run.
-UV_INSTALLER=0.13.13@sha256:6a1d7a83617dc91eaf8a991bc49a9995582d729805fb49eccc4706e9066c0f4d
+UV_INSTALLER=0.13.15@sha256:5a0906a450d34d1fe2a5436538ca85129d0bd906a358aad064e0a4936ea4c277
 
 if ! command -v uv >/dev/null 2>&1; then
     echo "uv not found, installing it (see https://docs.astral.sh/uv/)..."
