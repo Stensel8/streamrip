@@ -48,7 +48,6 @@ with open({str(log)!r}, "w") as f:
         "argv": sys.argv[1:],
         "token": os.environ.get("STREAMRIP_SPOTIFY_TOKEN"),
         "keys": os.environ.get("STREAMRIP_DIRECT_KEYS"),
-        "tables": os.environ.get("STREAMRIP_TABLES_DIR"),
     }}, f)
 {body}"""
     )
@@ -110,13 +109,12 @@ def test_the_tool_is_handed_the_track_the_duration_and_the_out_path(direct, tmp_
     assert out.read_bytes() == SILENCE.read_bytes()
 
 
-def test_the_tool_is_handed_the_login_the_keys_and_the_tables(direct, tmp_path):
+def test_the_tool_is_handed_the_login_and_the_keys(direct, tmp_path):
     config, backend, log = direct
     backend.play_and_capture(URI, 0.25, tmp_path / "track.flac", lambda n: None)
     said = json.loads(log.read_text())
     assert said["token"] == "DESKTOP-1"
     assert Path(said["keys"]) == Path(config.session.spotify.direct_keys)
-    assert Path(said["tables"]) == direct_module.TABLES_DIR
 
 
 def test_the_tool_says_its_progress_and_the_report_gets_the_deltas(direct, tmp_path):

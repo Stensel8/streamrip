@@ -4,8 +4,8 @@
 //
 // The login (the desktop role's access token) and the key material (the
 // keys directory) come in through the environment: STREAMRIP_SPOTIFY_TOKEN
-// and STREAMRIP_DIRECT_KEYS. The tables (keystream.bin, dchain.bin) sit
-// next to this binary, or in the directory STREAMRIP_TABLES_DIR names.
+// and STREAMRIP_DIRECT_KEYS. The tables the cipher works from are built
+// into the tool (tables_gen.go): one binary needs nothing beside it.
 //
 // Exit: 0 the file is the track's. 2 usage. 3 the track has no lossless
 // file. 4 the track's key material is missing. 5 the login is stale.
@@ -67,28 +67,14 @@ func main() {
 		os.Exit(4)
 	}
 
-	tablesDir := os.Getenv("STREAMRIP_TABLES_DIR")
-	if tablesDir == "" {
-		tablesDir = tablesNextToBinary()
-	}
-	table, err := os.ReadFile(filepath.Join(tablesDir, "dchain.bin"))
-	if err != nil {
-		say("the d-chain table: " + err.Error())
-		os.Exit(4)
-	}
-	chain, err := wrapChain(state, table)
+	chain, err := wrapChain(state, dChain)
 	if err != nil {
 		say("the d-chain: " + err.Error())
 		os.Exit(4)
 	}
 
-	ks, err := os.ReadFile(filepath.Join(tablesDir, "keystream.bin"))
-	if err != nil {
-		say("the keystream table: " + err.Error())
-		os.Exit(4)
-	}
 	mem := make([]byte, memSpan)
-	copy(mem[tablesAt:], ks)
+	copy(mem[tablesAt:], keystreamTables)
 	copy(mem[stateAt:], state)
 
 	url, err := where(client, token, file)
@@ -237,12 +223,4 @@ func aboutRight(path string, duration float64) error {
 			seconds, duration)
 	}
 	return nil
-}
-
-func tablesNextToBinary() string {
-	exe, err := os.Executable()
-	if err != nil {
-		return "."
-	}
-	return filepath.Dir(exe)
 }

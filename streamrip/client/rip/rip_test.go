@@ -5,20 +5,11 @@ package main
 import (
 	"bytes"
 	"encoding/hex"
-	"os"
 	"testing"
 )
 
-func chainTable(t *testing.T) []byte {
-	table, err := os.ReadFile("dchain.bin")
-	if err != nil {
-		t.Skip("the table is not in the module dir")
-	}
-	return table
-}
-
 func TestEveryRowIsOneCycleOverAllBytes(t *testing.T) {
-	table := chainTable(t)
+	table := dChain
 	for row := 0; row < 128; row++ {
 		seen := make([]bool, 256)
 		d := byte(0)
@@ -35,7 +26,7 @@ func TestEveryRowIsOneCycleOverAllBytes(t *testing.T) {
 }
 
 func TestTheChainIsTheOrbitOfTheState(t *testing.T) {
-	table := chainTable(t)
+	table := dChain
 	state := make([]byte, 744)
 	state[0x2e4] = 0x21 // a row key
 	state[0x0d] = 0x7f
@@ -87,14 +78,10 @@ func TestTheWireFormatRoundTrips(t *testing.T) {
 // own reference measured them: a pin on the tables and the cipher together.
 // The wraps fold an 0x41 chain in, the way the reference was pinned.
 func TestUndoMakesTheKnownBlocks(t *testing.T) {
-	ks, err := os.ReadFile("keystream.bin")
-	if err != nil {
-		t.Skip("the table is not in the module dir")
-	}
 	state := make([]byte, 744) // the all-zero state
 	chain := bytes.Repeat([]byte{0x41}, 8)
 	mem := make([]byte, memSpan)
-	copy(mem[tablesAt:], ks)
+	copy(mem[tablesAt:], keystreamTables)
 	copy(mem[stateAt:], state)
 	wrapped := 0
 	plain, err := undo(make([]byte, 64), mem, &wrapped, chain)

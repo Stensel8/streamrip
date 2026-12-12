@@ -4,9 +4,10 @@ Where the `soloist` backend plays a track on a sound server and records what
 comes out, the `direct` backend takes the track's file from Spotify's own
 service and turns it into the track's FLAC with the user's key material.
 
-The work itself is one small tool the installer builds (`tools/rip`, in Go):
+The work itself is one small tool the installer builds (`client/rip`, in Go):
 streamrip hands it the track, the login and the key material, and it takes
-the file and finishes it in one pass, reporting its progress as it goes.
+the file and finishes it in one pass, reporting its progress as it goes. The
+tables it works from are built into it, so it needs nothing beside it.
 Without the tool -- no Go at the install, or the keys directory not named
 (the `direct_keys` of the config, one file per track) -- the backend is off,
 and the audio is YouTube Music's.
@@ -27,8 +28,6 @@ from streamrip.exceptions import NonStreamableError
 
 # The tool the installer builds, next to the programs it fetches.
 RIP_TOOL = Path.home() / ".local" / "share" / "streamrip" / "rip" / "rip"
-# The tables the tool reads: this package ships them next to its code.
-TABLES_DIR = Path(__file__).parent
 
 # The desktop client's public app id: the one its device-code logins use.
 DESKTOP_CLIENT_ID = "65b708073fc0480ea92a077233ca87bd"
@@ -104,7 +103,6 @@ class DirectBackend:
             **os.environ,
             "STREAMRIP_SPOTIFY_TOKEN": self._desktop(),
             "STREAMRIP_DIRECT_KEYS": str(self._keys_dir()),
-            "STREAMRIP_TABLES_DIR": str(TABLES_DIR),
         }
         process = subprocess.Popen(
             [str(RIP_TOOL), track_id, str(duration_s), str(out_path)],
