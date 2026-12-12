@@ -8,7 +8,7 @@
   ],
   "automerge": true,
   "automergeType": "pr",
-  "automergeStrategy": "merge-commit",
+  "automergeStrategy": "squash",
   "platformAutomerge": true,
   "timezone": "Europe/Amsterdam",
   "forkProcessing": "enabled",
