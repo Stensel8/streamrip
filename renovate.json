@@ -6,13 +6,16 @@
     "config:recommended",
     "helpers:pinGitHubActionDigestsToSemver"
   ],
+  "automerge": true,
+  "automergeType": "pr",
+  "automergeStrategy": "squash",
+  "platformAutomerge": true,
   "timezone": "Europe/Amsterdam",
   "forkProcessing": "enabled",
   "pinDigests": true,
   "assigneesFromCodeOwners": true,
   "reviewersFromCodeOwners": true,
   "semanticCommits": "enabled",
-  "automerge": false,
   "enabledManagers": [
     "pep621",
     "github-actions",
