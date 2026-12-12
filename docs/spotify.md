@@ -11,9 +11,9 @@ working one for every track:
   account's quality, played and recorded through
   [Soloist](https://github.com/spotify/soloist). A track takes about as long as
   it lasts, so this is slower than the other sources. It runs on Linux only.
-- `backend = "playplay"` is the same lossless audio, from a decoder of your own:
-  you name a command (its `playplay_cmd`) that takes a track and returns its
-  FLAC. Off while `playplay_cmd` is empty.
+- `backend = "direct"` is the same lossless audio, taken from the service and finished in-house:
+  it needs your key material (its `direct_keys`); the download side is one
+  small tool the installer builds.
 - `backend = "youtube"` finds the same recording on **YouTube Music** (by ISRC
   first, then by artist, title and length) and downloads it, the way
   [spotDL](https://github.com/spotDL/spotify-downloader) does. It is AAC at
@@ -30,8 +30,8 @@ reads YouTube with yt-dlp, which needs a JavaScript runtime: streamrip fetches
 
 One login, in `state.toml` next to the config, does the downloads and the
 [playlist tools](playlists.md) alike, and it renews itself. The `soloist`
-backend takes it as it is; the `playplay` one needs a decoder of your own
-(`playplay_cmd`) too, and even then Spotify can refuse the login or a
+backend takes it as it is; the `direct` one pairs the desktop role in the
+same login, and even then Spotify can refuse the login or a
 quality. It needs **an app of
 your own** from Spotify's developer dashboard, and **the account that owns the
 app needs Spotify Premium**: without Premium, Spotify refuses every request. If
@@ -61,7 +61,7 @@ HTTP 403.
 
 ## Spotify's own lossless audio
 
-The `soloist` and `playplay` backends both take Spotify's own lossless audio, at
+The `soloist` and `direct` backends both take Spotify's own lossless audio, at
 the account's quality. They differ in how the audio is turned into a file.
 
 ### The `soloist` backend (the default)
@@ -94,19 +94,22 @@ streamrip keeps its own copy of the Soloist binary. The official builds expire
 after 90 days, and when one does, streamrip downloads a fresh one and carries on.
 There is nothing else to install.
 
-### The `playplay` backend
+### The `direct` backend
 
-This one takes the same lossless audio from a decoder of your own. You name it in
-the config with `playplay_cmd`, a command that streamrip runs once per track, as
+This one takes the same lossless audio from the service itself and finishes
+the FLAC in-house. Two things make it work, and `streamrip verify` says which
+one is missing:
 
-    <playplay_cmd>  <track id>
+- The tool the installer builds when it finds Go
+  (`~/.local/share/streamrip/rip/rip`). Without it — no Go at the install,
+  or the build failed — the backend is off and the audio is YouTube Music's.
+- `direct_keys`: a directory of files named by the audio file's id, each
+  holding the saved state for that file (`{"state": "<744 bytes hex>"}`).
 
-with the login in the environment variable `STREAMRIP_SPOTIFY_TOKEN`. The decoder
-writes the track's FLAC, whole, to standard output (its own logs, if any, to
-standard error) and exits 0 when it has. streamrip keeps the login and the
-account its own: it hands the decoder a valid one and does not ask it to renew
-it. While `playplay_cmd` is empty the backend is off and the audio is YouTube
-Music's.
+The tool takes and finishes each track in one pass, fast; streamrip hands it
+the track, the login and the key material, and says its progress. The login
+is streamrip's too — `streamrip login spotify` also pairs the desktop role
+the lossless endpoints want, and the backend refreshes it itself.
 
 ```bash
 streamrip url https://open.spotify.com/album/<album id>
@@ -132,8 +135,8 @@ Spotify limits what apps like this can do:
   That's Spotify's limit for apps in development mode.
 
 The options are in the `[spotify]` section of `streamrip config open`:
-`backend` (`soloist`, `playplay`, or `youtube`); `device_name` for the
-`soloist` backend and `playplay_cmd` for the `playplay` one; and
+`backend` (`soloist`, `direct`, or `youtube`); `device_name` for the
+`soloist` backend and `direct_keys` for the `direct` one; and
 `audio_format` (`m4a` or `mp3`), `audio_bitrate` (only
 used when audio has to be re-encoded) and `match_videos` (accept an official
 video when YouTube Music has no matching song; turn it off to be strict) for the

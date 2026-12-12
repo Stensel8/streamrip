@@ -358,7 +358,7 @@ class Track(Media):
             or self._fallback_used
             or self.client is None
             or self.client.source != "spotify"
-            or self.config.session.spotify.backend not in {"soloist", "playplay"}
+            or self.config.session.spotify.backend not in {"soloist", "direct"}
         ):
             return False
         self._fallback_used = True

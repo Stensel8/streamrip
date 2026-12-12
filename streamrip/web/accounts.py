@@ -6,6 +6,7 @@ lazy from collections.abc import Callable
 from flask import Blueprint, Response, abort, current_app, jsonify, redirect, request
 
 from ..accounts import BY_ID, LOGIN_IDS, Accounts
+from ..client.direct import RIP_TOOL
 from ..client.soloist import SoloistBackend
 from ..console import plural
 from ..sync.errors import ProviderError
@@ -61,12 +62,12 @@ def _soloist(config) -> dict:
     }
 
 
-def _playplay(config) -> dict:
-    """What the playplay backend says: is it on, and is a decoder named."""
+def _direct(config) -> dict:
+    """What the direct backend says: is it on, and is it ready."""
     c = config.session.spotify
     return {
-        "on": c.backend == "playplay",
-        "decoder": bool(c.playplay_cmd),
+        "on": c.backend == "direct",
+        "ready": bool(c.direct_keys) and RIP_TOOL.is_file(),
     }
 
 
@@ -99,7 +100,7 @@ def data() -> Response:
             for login_id in APP_LOGINS
         },
         soloist=_soloist(config),
-        playplay=_playplay(config),
+        direct=_direct(config),
         state_path=str(config.state.path),
         tidal_secret=bool(services.client_secret("tidal")),
     )

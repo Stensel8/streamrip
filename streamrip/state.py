@@ -51,6 +51,9 @@ CREDENTIALS = frozendict(
             "token_expiry",
             "scope",
             "soloist_api_key",
+            "desktop_access_token",
+            "desktop_refresh_token",
+            "desktop_token_expiry",
         ),
     }
 )

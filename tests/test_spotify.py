@@ -4,7 +4,6 @@ responses as tags, its links, and the login."""
 import asyncio
 import base64
 import hashlib
-import logging
 import socket
 import time
 import urllib.error
@@ -21,7 +20,11 @@ from aiohttp import web
 
 from streamrip.client import spotify as spotify_module
 from streamrip.client.audio_match import MatchTrack
-from streamrip.client.downloadable import YtDlpDownloadable
+from streamrip.client.direct import DirectBackend
+from streamrip.client.downloadable import (
+    LosslessDownloadable,
+    YtDlpDownloadable,
+)
 from streamrip.client.spotify import (
     PLAYLIST_NOT_READABLE,
     SpotifyAPIError,
@@ -52,6 +55,7 @@ from streamrip.rip.spotify_login import (
     SpotifyLoginError,
     capture_code,
     code_from_redirect_url,
+    pair_desktop,
 )
 from streamrip.sync.auth import ConfigTokenStore, StoredToken
 from streamrip.sync.providers.spotify import SpotifyOAuth
@@ -681,25 +685,34 @@ async def test_a_track_without_a_match_cannot_be_downloaded(make_client, spotify
         await client.get_downloadable(TRACK, 0)
 
 
-async def test_playplay_without_a_decoder_warns_once_and_falls_back(
-    make_client, spotify, caplog
+async def test_the_direct_backends_audio_is_lossless_when_the_tool_is_built(
+    make_client, spotify, monkeypatch
 ):
-    """A checkout without the decoder still downloads: the audio comes from
-    YouTube Music, and the owner is told once a run to bring one of their own."""
+    """The tool is what makes the backend: with it built, the audio is
+    Spotify's own, not YouTube Music's."""
     spotify.on("GET", f"/v1/tracks/{TRACK}", track_obj())
-    client = make_client(backend="playplay", playplay_cmd="")
+    monkeypatch.setattr(DirectBackend, "supported", lambda self: True)
+    client = make_client(backend="direct")
+
+    found = await client.get_downloadable(TRACK, 0)
+
+    assert isinstance(found, LosslessDownloadable)
+
+
+async def test_without_the_direct_tool_the_audio_is_youtube_music(
+    make_client, spotify, monkeypatch
+):
+    """No Go at the install, or the build failed: the backend is off, and
+    the audio goes to YouTube Music."""
+    spotify.on("GET", f"/v1/tracks/{TRACK}", track_obj())
+    monkeypatch.setattr(DirectBackend, "supported", lambda self: False)
+    client = make_client(backend="direct")
     found = AudioMatch(MatchTrack("Sneaky Snitch", video_id="vid123"), 0.97)
     client.matcher = SimpleNamespace(find=AsyncMock(return_value=found))
 
-    with caplog.at_level(logging.WARNING, logger="streamrip"):
-        first = await client.get_downloadable(TRACK, 0)
-        second = await client.get_downloadable(TRACK, 0)
+    downloadable = await client.get_downloadable(TRACK, 0)
 
-    assert isinstance(first, YtDlpDownloadable)
-    assert isinstance(second, YtDlpDownloadable)
-    said = [r for r in caplog.records if "playplay_cmd" in r.getMessage()]
-    assert len(said) == 1  # once a run, not once a track
-    assert "docs/spotify.md" in said[0].getMessage()
+    assert isinstance(downloadable, YtDlpDownloadable)
 
 
 # Spotify's responses as tags
@@ -861,6 +874,37 @@ def test_spotify_credentials_are_written_when_the_config_is_saved(tmp_path):
     state = tomlkit.parse((tmp_path / "state.toml").read_text())
     assert state["spotify"] == {"client_id": "abc", "refresh_token": "r"}
     assert "client_id" not in tomlkit.parse(path.read_text())["spotify"]
+
+
+def test_a_desktop_pairing_is_kept_once_it_is_done(tmp_path, monkeypatch):
+    """A pairing that leaves no trace in state.toml is one the direct
+    backend cannot refresh: it is saved as it happens."""
+    path = tmp_path / "config.toml"
+    set_user_defaults(path)
+    answers = [
+        (
+            200,
+            {
+                "device_code": "d",
+                "interval": 1,
+                "expires_in": 120,
+                "verification_url": "https://x",
+                "user_code": "CODE",
+            },
+        ),
+        (200, {"access_token": "a", "refresh_token": "r", "expires_in": 3600}),
+    ]
+    monkeypatch.setattr(
+        spotify_login,
+        "_device_post",
+        lambda url, fields, timeout=25: answers.pop(0),
+    )
+    with Config(path) as config:
+        pair_desktop(config, say=lambda message: None)
+    state = tomlkit.parse((tmp_path / "state.toml").read_text())["spotify"]
+    assert state["desktop_access_token"] == "a"
+    assert state["desktop_refresh_token"] == "r"
+    assert int(state["desktop_token_expiry"]) > time.time()
 
 
 @pytest.fixture

@@ -7,8 +7,8 @@ upstream issues and pull requests.
 
 A third Spotify audio backend, the backends named for what they are, and a clean stop of the web server.
 
-- feat: a `playplay` Spotify backend: Spotify's own lossless audio, from a decoder of your own named in the config (`playplay_cmd`)
-- feat: `backend` is now `soloist`, `playplay`, or `youtube`; the old `spotify` value means `soloist` and is saved that way
+- feat: a `direct` Spotify backend: Spotify's own lossless audio, taken from the service and finished in-house, with your key material (`direct_keys`); the download side is one small tool the installer builds when it finds Go
+- feat: `backend` is now `soloist`, `direct`, or `youtube`; the old `spotify` value means `soloist` and is saved that way
 - docs: the Spotify page follows the new backend names
 - fix: Ctrl+C on `streamrip web` stops the download it interrupts, and closes what that had open: no more aiohttp `ClientSession` traceback as the process ends
 
@@ -512,7 +512,7 @@ flake below.
   so is explained as such.
 - Credits are at the bottom of the README: the idea of metadata from Spotify and audio from YouTube Music is spotDL's, and
   [MediaHarbor](https://github.com/MediaHarbor/mediaharbor) was read as a
-  reference. Its decryption of Spotify's Widevine-protected audio is not used.
+  reference.
 
 ### CSV lists
 

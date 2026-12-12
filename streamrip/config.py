@@ -114,14 +114,20 @@ class SpotifyConfig(ServiceLimits):
     # than downloading does.
     scope: str = ""
     # Where the audio comes from: "soloist" (Spotify's own lossless, played and
-    # recorded), "playplay" (Spotify's own lossless, from a decoder of your own),
+    # recorded), "direct" (Spotify's own lossless, taken from the service and finished
+    # in-house),
     # or "youtube" (the same recording found on YouTube Music).
     backend: str = "soloist"
     device_name: str = "streamrip"
     soloist_api_key: str = ""
-    # The decoder the "playplay" backend runs, once per track (see client.playplay
-    # for its contract). Empty: the backend is off, and the audio is YouTube Music's.
-    playplay_cmd: str = ""
+    # Where the direct backend finds its per-file key material: files named
+    # by the audio file's id, each holding the captured state for that file.
+    direct_keys: str = ""
+    # The desktop role's own login: the one the lossless endpoints accept,
+    # paired by `streamrip login spotify` and refreshed from here.
+    desktop_access_token: str = ""
+    desktop_refresh_token: str = ""
+    desktop_token_expiry: str = ""
     # The quality of the audio, where the source serves it in more than one:
     # 0 is the one quality Spotify has (its own client follows the account
     # tier, YouTube Music its best AAC stream).

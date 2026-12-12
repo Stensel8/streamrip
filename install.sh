@@ -48,6 +48,19 @@ else
 fi
 # QuickJS-ng, which yt-dlp reads YouTube with: fetched now, not at the first download.
 echo "QuickJS-ng: $("$venv_path/bin/python" -c 'from streamrip.client.quickjs import quickjs; print(quickjs() or "could not be fetched")')"
+# The direct backend's tool: built now, when Go is around. Without it the
+# direct backend is off and Spotify's audio comes from YouTube Music.
+tool_dir="$HOME/.local/share/streamrip/rip"
+if command -v go >/dev/null 2>&1; then
+    mkdir -p "$tool_dir"
+    if (cd "$script_dir/tools/rip" && go build -trimpath -ldflags="-s -w" -o "$tool_dir/rip" .); then
+        echo "Rip tool: $tool_dir/rip"
+    else
+        echo "Rip tool: the build failed -- the direct backend is off until it builds"
+    fi
+else
+    echo "Rip tool: not built (no Go found) -- the direct backend is off without it"
+fi
 echo
 # A script run via `bash` or `curl | bash` executes in a child process, so it
 # cannot activate a venv in the shell you're typing into -- that one command
