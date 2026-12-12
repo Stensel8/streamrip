@@ -17,7 +17,7 @@ from .exceptions import (
 )
 from .sync.errors import ApiError, NotLoggedInError, QuotaExceededError
 lazy from .client import DeezerClient, QobuzClient, SoundcloudClient, TidalClient
-lazy from .client.direct import RIP_TOOL
+lazy from .client.direct import tool_ready
 lazy from .client.soloist import SoloistBackend
 lazy from .config import Config
 lazy from .sync.http import ApiClient
@@ -69,7 +69,7 @@ def _spotify_hint(config: Config) -> str:
     that asks for key material, and a tool, streamrip does not come built
     with everywhere."""
     c = config.session.spotify
-    if c.backend == "direct" and not RIP_TOOL.is_file():
+    if c.backend == "direct" and not tool_ready():
         return (
             "the direct backend is on, but its tool is not built: install.sh "
             "builds it when it finds Go; without it the audio is YouTube "
@@ -88,7 +88,7 @@ def _spotify_files(config: Config) -> str:
     """What a Spotify link gives: Spotify's own lossless when a lossless
     backend is set up."""
     c = config.session.spotify
-    lossless = (c.backend == "direct" and RIP_TOOL.is_file() and c.direct_keys) or (
+    lossless = (c.backend == "direct" and tool_ready() and c.direct_keys) or (
         c.backend == "soloist" and c.soloist_api_key and SoloistBackend(c).paired()
     )
     if lossless:

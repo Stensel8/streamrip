@@ -22,16 +22,18 @@ import time
 from pathlib import Path
 lazy from collections.abc import Callable
 
-import requests
-
 from streamrip.exceptions import NonStreamableError
+
+lazy from ..rip.spotify_login import desktop_token
+lazy from .downloadable import flac_estimate
 
 # The tool the installer builds, next to the programs it fetches.
 RIP_TOOL = Path.home() / ".local" / "share" / "streamrip" / "rip" / "rip"
 
-# The desktop client's public app id: the one its device-code logins use.
-DESKTOP_CLIENT_ID = "65b708073fc0480ea92a077233ca87bd"
-DESKTOP_TOKEN_URL = "https://accounts.spotify.com/api/token"
+
+def tool_ready() -> bool:
+    """Whether the tool the installer builds is there."""
+    return RIP_TOOL.is_file()
 
 
 class DirectBackend:
@@ -59,9 +61,10 @@ class DirectBackend:
         self.deadline_for = deadline_for
         self._deadline: float | None = None
 
+    @property
     def supported(self) -> bool:
         """Whether the tool the installer builds is there."""
-        return RIP_TOOL.is_file()
+        return tool_ready()
 
     def paired(self) -> bool:
         """Always: there is nothing to pair. Whether the tool and the keys
@@ -69,9 +72,9 @@ class DirectBackend:
         return True
 
     def estimate_size(self, duration_s: float) -> int:
-        return int(duration_s * 960_000)
+        return flac_estimate(duration_s)
 
-    def play_and_capture(self, uri, duration_s, out_path, report, stop=None) -> None:
+    def capture(self, uri, duration_s, out_path, report, stop=None) -> None:
         """Take `uri` and write its FLAC at out_path."""
         track_id = uri.rsplit(":", 1)[-1]
         if track_id in self.refused:
@@ -101,7 +104,7 @@ class DirectBackend:
         one clear line when it refuses."""
         env = {
             **os.environ,
-            "STREAMRIP_SPOTIFY_TOKEN": self._desktop(),
+            "STREAMRIP_SPOTIFY_TOKEN": desktop_token(self.config, self._save),
             "STREAMRIP_DIRECT_KEYS": str(self._keys_dir()),
         }
         process = subprocess.Popen(
@@ -160,47 +163,6 @@ class DirectBackend:
         if self._deadline is None:
             return None
         return max(0.0, self._deadline - time.monotonic())
-
-    # --- the desktop-role login ---------------------------------------------------
-
-    def _desktop(self) -> str:
-        """The token the lossless endpoints accept: the desktop role's own."""
-        spotify = self.config
-        expiry = float(spotify.desktop_token_expiry or 0)
-        if spotify.desktop_access_token and expiry > time.time() + 60:
-            return spotify.desktop_access_token
-        if not spotify.desktop_refresh_token:
-            raise NonStreamableError(
-                "[direct] the desktop role is not logged in: streamrip login spotify "
-                "pairs it"
-            )
-        answer = requests.post(
-            DESKTOP_TOKEN_URL,
-            data={
-                "grant_type": "refresh_token",
-                "refresh_token": spotify.desktop_refresh_token,
-                "client_id": DESKTOP_CLIENT_ID,
-            },
-            timeout=30,
-        )
-        if answer.status_code != 200:
-            raise NonStreamableError(
-                "[direct] the desktop role's login is stale: streamrip login spotify "
-                "pairs it again"
-            )
-        payload = answer.json()
-        spotify.desktop_access_token = payload["access_token"]
-        if payload.get("refresh_token"):
-            spotify.desktop_refresh_token = payload["refresh_token"]
-        spotify.desktop_token_expiry = str(
-            int(time.time()) + payload.get("expires_in", 3600)
-        )
-        self._save(
-            desktop_access_token=spotify.desktop_access_token,
-            desktop_refresh_token=spotify.desktop_refresh_token,
-            desktop_token_expiry=spotify.desktop_token_expiry,
-        )
-        return spotify.desktop_access_token
 
 
 class _CancelledError(Exception):

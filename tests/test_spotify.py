@@ -55,6 +55,7 @@ from streamrip.rip.spotify_login import (
     SpotifyLoginError,
     capture_code,
     code_from_redirect_url,
+    desktop_token,
     pair_desktop,
 )
 from streamrip.sync.auth import ConfigTokenStore, StoredToken
@@ -691,7 +692,7 @@ async def test_the_direct_backends_audio_is_lossless_when_the_tool_is_built(
     """The tool is what makes the backend: with it built, the audio is
     Spotify's own, not YouTube Music's."""
     spotify.on("GET", f"/v1/tracks/{TRACK}", track_obj())
-    monkeypatch.setattr(DirectBackend, "supported", lambda self: True)
+    monkeypatch.setattr(DirectBackend, "supported", property(lambda self: True))
     client = make_client(backend="direct")
 
     found = await client.get_downloadable(TRACK, 0)
@@ -705,7 +706,7 @@ async def test_without_the_direct_tool_the_audio_is_youtube_music(
     """No Go at the install, or the build failed: the backend is off, and
     the audio goes to YouTube Music."""
     spotify.on("GET", f"/v1/tracks/{TRACK}", track_obj())
-    monkeypatch.setattr(DirectBackend, "supported", lambda self: False)
+    monkeypatch.setattr(DirectBackend, "supported", property(lambda self: False))
     client = make_client(backend="direct")
     found = AudioMatch(MatchTrack("Sneaky Snitch", video_id="vid123"), 0.97)
     client.matcher = SimpleNamespace(find=AsyncMock(return_value=found))
@@ -1144,3 +1145,40 @@ async def test_a_cancelled_login_lets_go_of_the_port(monkeypatch):
             await asyncio.sleep(0.1)
     else:
         raise AssertionError("the port is still taken 3 seconds after Ctrl-C")
+
+
+# --- the desktop role's token -------------------------------------------------
+
+
+def test_a_fresh_desktop_token_is_used_as_it_is():
+    spotify = Config.defaults().session.spotify
+    spotify.desktop_access_token = "DESKTOP-1"
+    spotify.desktop_token_expiry = str(int(time.time()) + 3600)
+
+    assert desktop_token(spotify) == "DESKTOP-1"
+
+
+def test_a_stale_desktop_token_refreshes_and_saves(monkeypatch):
+    spotify = Config.defaults().session.spotify
+    spotify.desktop_access_token = "DESKTOP-1"
+    spotify.desktop_token_expiry = "1"
+    spotify.desktop_refresh_token = "REFRESH-1"
+    saved = []
+
+    def fake_post(url, fields, timeout=25):
+        assert fields["grant_type"] == "refresh_token"
+        return 200, {"access_token": "DESKTOP-2", "expires_in": 3600}
+
+    monkeypatch.setattr("streamrip.rip.spotify_login._device_post", fake_post)
+    assert desktop_token(spotify, lambda **values: saved.append(values)) == "DESKTOP-2"
+    assert spotify.desktop_access_token == "DESKTOP-2"
+    assert saved[0]["desktop_access_token"] == "DESKTOP-2"
+
+
+def test_without_a_desktop_login_the_token_is_refused_with_a_hint():
+    spotify = Config.defaults().session.spotify
+    spotify.desktop_access_token = ""
+    spotify.desktop_refresh_token = ""
+
+    with pytest.raises(NonStreamableError, match="login spotify"):
+        desktop_token(spotify)

@@ -56,6 +56,7 @@ from .. import USER_AGENT
 from ..exceptions import AuthenticationError, NonStreamableError
 from ..utils.ffmpeg_utils import require_ffmpeg
 lazy from ..config import SpotifyConfig
+lazy from .downloadable import flac_estimate
 
 logger = logging.getLogger("streamrip")
 
@@ -454,11 +455,9 @@ class SoloistBackend:
     def estimate_size(self, duration_s: float) -> int:
         """A rough size in bytes of the FLAC that `duration_s` becomes: it
         only sizes the progress bar."""
-        # 44.1 kHz, stereo, 24-bit, a little under the raw size (music
-        # compresses near that).
-        return int(duration_s * RATE * 2 * 3 * 0.6)
+        return flac_estimate(duration_s)
 
-    def play_and_capture(
+    def capture(
         self,
         uri: str,
         duration_s: float,

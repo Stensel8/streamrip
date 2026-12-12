@@ -513,7 +513,7 @@ class SpotifyClient(Client):
                     "spotify", values
                 ),
             )
-        if not self._direct_backend.supported():
+        if not self._direct_backend.supported:
             return None  # without the tool the audio is YouTube Music's
         return self._direct_backend
 

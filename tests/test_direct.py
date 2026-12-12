@@ -84,11 +84,11 @@ def direct(tmp_path, monkeypatch):
 def test_the_backend_is_on_when_the_tool_is_there(direct, tmp_path, monkeypatch):
     _config, backend, _ = direct
     monkeypatch.setattr(direct_module, "RIP_TOOL", tmp_path / "not-built")
-    assert backend.supported() is False
+    assert backend.supported is False
     tool = tmp_path / "built"
     tool.write_text("")
     monkeypatch.setattr(direct_module, "RIP_TOOL", tool)
-    assert backend.supported() is True
+    assert backend.supported is True
 
 
 def test_the_backend_needs_no_pairing(direct):
@@ -102,7 +102,7 @@ def test_the_backend_needs_no_pairing(direct):
 def test_the_tool_is_handed_the_track_the_duration_and_the_out_path(direct, tmp_path):
     _config, backend, log = direct
     out = tmp_path / "track.flac"
-    backend.play_and_capture(URI, 0.25, out, lambda n: None)
+    backend.capture(URI, 0.25, out, lambda n: None)
     said = json.loads(log.read_text())
     assert said["argv"] == [TRACK, "0.25", str(out)]
     # The FLAC is the tool's own work: the backend leaves it as it is.
@@ -111,7 +111,7 @@ def test_the_tool_is_handed_the_track_the_duration_and_the_out_path(direct, tmp_
 
 def test_the_tool_is_handed_the_login_and_the_keys(direct, tmp_path):
     config, backend, log = direct
-    backend.play_and_capture(URI, 0.25, tmp_path / "track.flac", lambda n: None)
+    backend.capture(URI, 0.25, tmp_path / "track.flac", lambda n: None)
     said = json.loads(log.read_text())
     assert said["token"] == "DESKTOP-1"
     assert Path(said["keys"]) == Path(config.session.spotify.direct_keys)
@@ -120,7 +120,7 @@ def test_the_tool_is_handed_the_login_and_the_keys(direct, tmp_path):
 def test_the_tool_says_its_progress_and_the_report_gets_the_deltas(direct, tmp_path):
     _config, backend, _ = direct
     said = []
-    backend.play_and_capture(URI, 0.25, tmp_path / "track.flac", said.append)
+    backend.capture(URI, 0.25, tmp_path / "track.flac", said.append)
     assert said == [10, 10, 15]
 
 
@@ -144,11 +144,11 @@ def test_a_track_the_tool_refuses_is_refused_once(direct, tmp_path, monkeypatch)
     )
     out = tmp_path / "track.flac"
     with pytest.raises(NonStreamableError, match="not today"):
-        backend.play_and_capture(URI, 0.25, out, lambda n: None)
+        backend.capture(URI, 0.25, out, lambda n: None)
     assert not out.exists()
     assert TRACK in backend.refused
     with pytest.raises(NonStreamableError, match="already refused"):
-        backend.play_and_capture(URI, 0.25, out, lambda n: None)
+        backend.capture(URI, 0.25, out, lambda n: None)
 
 
 def test_a_tool_that_says_nothing_is_reported_by_its_exit_code(
@@ -159,7 +159,7 @@ def test_a_tool_that_says_nothing_is_reported_by_its_exit_code(
         direct_module, "RIP_TOOL", _tool(tmp_path / "rip", log, "sys.exit(7)\n")
     )
     with pytest.raises(NonStreamableError, match="exited with 7"):
-        backend.play_and_capture(URI, 0.25, tmp_path / "t.flac", lambda n: None)
+        backend.capture(URI, 0.25, tmp_path / "t.flac", lambda n: None)
 
 
 def test_a_track_without_a_keys_directory_is_refused_before_the_tool_runs(
@@ -168,7 +168,7 @@ def test_a_track_without_a_keys_directory_is_refused_before_the_tool_runs(
     config, backend, log = direct
     config.session.spotify.direct_keys = "  "
     with pytest.raises(NonStreamableError, match="keys directory"):
-        backend.play_and_capture(URI, 0.25, tmp_path / "t.flac", lambda n: None)
+        backend.capture(URI, 0.25, tmp_path / "t.flac", lambda n: None)
     assert not log.exists()
 
 
@@ -193,7 +193,7 @@ def test_a_stopped_run_leaves_no_file_and_refuses_nothing(
     stop = threading.Event()
     stop.set()
     out = tmp_path / "track.flac"
-    backend.play_and_capture(URI, 0.25, out, lambda n: None, stop)
+    backend.capture(URI, 0.25, out, lambda n: None, stop)
     assert not out.exists()
     assert backend.refused == set()
 
@@ -219,48 +219,5 @@ def test_a_track_the_tool_does_not_finish_in_time_is_refused(
         ),
     )
     with pytest.raises(NonStreamableError, match="not finished in time"):
-        backend.play_and_capture(URI, 0.25, tmp_path / "t.flac", lambda n: None)
+        backend.capture(URI, 0.25, tmp_path / "t.flac", lambda n: None)
     assert TRACK in backend.refused
-
-
-# --- the desktop-role login --------------------------------------------------------
-
-
-class _Answer:
-    def __init__(self, status_code, payload):
-        self.status_code = status_code
-        self._payload = payload
-
-    def json(self):
-        return self._payload
-
-
-def test_a_fresh_desktop_login_is_used_as_it_is(direct):
-    _config, backend, _ = direct
-    assert backend._desktop() == "DESKTOP-1"
-
-
-def test_a_stale_desktop_login_refreshes_and_saves(direct, monkeypatch):
-    _config, backend, _ = direct
-    saved = []
-    backend._save = lambda **values: saved.append(True)
-    backend.config.desktop_access_token = "DESKTOP-1"
-    backend.config.desktop_token_expiry = "1"
-    backend.config.desktop_refresh_token = "REFRESH-1"
-
-    def fake_post(url, data, timeout):
-        assert data["grant_type"] == "refresh_token"
-        return _Answer(200, {"access_token": "DESKTOP-2", "expires_in": 3600})
-
-    monkeypatch.setattr("streamrip.client.direct.requests.post", fake_post)
-    assert backend._desktop() == "DESKTOP-2"
-    assert backend.config.desktop_access_token == "DESKTOP-2"
-    assert saved == [True]
-
-
-def test_without_a_desktop_login_the_track_is_refused_with_a_hint(direct):
-    _config, backend, _ = direct
-    backend.config.desktop_access_token = ""
-    backend.config.desktop_refresh_token = ""
-    with pytest.raises(NonStreamableError, match="login spotify"):
-        backend._desktop()

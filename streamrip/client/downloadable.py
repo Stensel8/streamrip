@@ -803,6 +803,13 @@ class YtDlpDownloadable(Downloadable):
             shutil.rmtree(directory, ignore_errors=True)
 
 
+def flac_estimate(duration_s: float) -> int:
+    """A rough size in bytes of the FLAC that `duration_s` becomes: it only
+    sizes the progress bar. 44.1 kHz, stereo, 24-bit, a little under the raw
+    size (music compresses near that)."""
+    return int(duration_s * 44_100 * 2 * 3 * 0.6)
+
+
 class LosslessDownloadable(Downloadable):
     """Spotify's own lossless audio, one track at a time: a backend (see
     client.soloist or client.direct) plays the track and the audio is
@@ -810,7 +817,7 @@ class LosslessDownloadable(Downloadable):
     out of a file.
 
     `backend` is the client's backend for Spotify's own audio (or a stand-in
-    with the same `play_and_capture`, `estimate_size`, `turn` and `refused`):
+    with the same `capture`, `estimate_size`, `turn` and `refused`):
     it owns the play, the refusal of tracks and the line they wait in, so this
     class never touches them directly.
     """
@@ -875,7 +882,7 @@ class LosslessDownloadable(Downloadable):
         """The blocking part, in the worker thread: one track at a time, the
         way the device wants it."""
         try:
-            self.backend.play_and_capture(
+            self.backend.capture(
                 f"spotify:track:{self.track_id}",
                 self.duration_ms / 1000,
                 path,

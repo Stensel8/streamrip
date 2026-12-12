@@ -104,7 +104,7 @@ class FakeBackend:
     def estimate_size(self, duration_s):
         return int(duration_s * 86_000)
 
-    def play_and_capture(self, uri, duration_s, out_path, report, stop=None):
+    def capture(self, uri, duration_s, out_path, report, stop=None):
         Path(out_path).write_text(uri)
         report(86_000)
 
@@ -217,14 +217,14 @@ async def test_a_cancelled_download_waits_for_the_play_and_leaves_no_file(tmp_pa
     started, ended = threading.Event(), threading.Event()
 
     class Playing(FakeBackend):
-        def play_and_capture(self, uri, duration_s, out_path, report, stop=None):
+        def capture(self, uri, duration_s, out_path, report, stop=None):
             started.set()
             try:
                 for _ in range(100):  # a second of real time, unless stopped
                     if stop is not None and stop.is_set():
                         raise asyncio.CancelledError
                     real_sleep(0.01)
-                super().play_and_capture(uri, duration_s, out_path, report)
+                super().capture(uri, duration_s, out_path, report)
             finally:
                 ended.set()
 
@@ -437,7 +437,7 @@ def play(backend, monkeypatch, tmp_path):
             return next(players)
 
         monkeypatch.setattr(soloist, "start_cmd", start_cmd)
-        backend.play_and_capture(URI, 135.0, tmp_path / "track.flac", report, stop)
+        backend.capture(URI, 135.0, tmp_path / "track.flac", report, stop)
 
     play.started = []  # what was started, in order
     return play
@@ -626,7 +626,7 @@ def test_an_unsupported_platform_never_plays(monkeypatch, tmp_path):
     backend = SoloistBackend(make_config().session.spotify)
 
     with pytest.raises(NonStreamableError, match="not supported on this platform"):
-        backend.play_and_capture(URI, 135.0, tmp_path / "t.flac", lambda n: None)
+        backend.capture(URI, 135.0, tmp_path / "t.flac", lambda n: None)
 
 
 def test_pairing_reads_the_username_and_clears_the_refusals(monkeypatch, backend):
