@@ -1169,9 +1169,11 @@ def test_about_page_follows_the_release_check(client, monkeypatch):
     assert about_module.about(fresh=True)["status"] == "current"
 
     async def broken(verify_ssl: bool = True):
-        raise RuntimeError("no network")
+        raise RuntimeError("no network at 10.0.0.1:8080")
 
     monkeypatch.setattr(about_module, "latest_streamrip_version", broken)
     failed = about_module.about(fresh=True)
     assert failed["status"] == "unknown"
-    assert "no network" in failed["error"]
+    # What failed is the page's business; the message can name hosts and
+    # ports, so it stays in the log (CodeQL) and the page says this much.
+    assert failed["error"] == "the release check did not answer"

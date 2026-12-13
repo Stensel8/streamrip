@@ -8,6 +8,7 @@ error for the page -- it says so and offers to try again.
 from __future__ import annotations
 
 import asyncio
+import logging
 import threading
 import time
 
@@ -20,6 +21,8 @@ from ..utils.version import (
     is_same_version,
     latest_streamrip_version,
 )
+
+logger = logging.getLogger("streamrip")
 
 REPO = f"https://{OPENCOMMIT_HOST}/{REPOSITORY}"
 CHECK_EVERY = 3600.0  # seconds
@@ -42,7 +45,10 @@ class _Cache:
                     self.error = ""
                 except Exception as e:  # the page still has to answer
                     self.found = None
-                    self.error = f"{type(e).__name__}: {e}"
+                    # The message can name hosts, paths and ports: it goes to
+                    # the log, and the page says the check failed (CodeQL).
+                    logger.debug("Could not check for updates: %s", e)
+                    self.error = "the release check did not answer"
                 self.at = time.monotonic()
             return self.found, self.error
 
