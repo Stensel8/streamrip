@@ -102,7 +102,9 @@ is missing: the tool the installer builds when it finds Go
 (`~/.local/share/streamrip/rip/rip`). Without it — no Go at the install, or the
 build failed — the backend is off and the audio is YouTube Music's.
 
-The tool takes and finishes each track in one pass, fast; streamrip hands it
+Build it by hand with `go build -o <somewhere>/rip ./cmd/rip` in
+`streamrip/client/rip`; the rest of that directory is the library it uses, and
+`./...` builds both. The tool takes and finishes each track in one pass, fast; streamrip hands it
 the track and the login, and says its progress. What the tool works out for a
 file it works out once and keeps in `~/.local/share/streamrip/keys`, its own
 business: nothing for you to name, fill or look after. The login is
@@ -147,6 +149,10 @@ The Spotify support borrows from a few projects. Thank you:
 - **[Spotify Soloist](https://github.com/spotify/soloist)** (MIT), Spotify's own
   official client, which streamrip drives for Spotify's own audio
   (`streamrip/client/soloist.py`).
+- **[librespot](https://github.com/librespot-org/librespot)** (MIT), for the
+  Access Point protocol: the packet layout of the audio-key request, the `0x49`
+  pong and the credential re-login are taken from it (`docs/spotify-lossless.md`,
+  `internal/spot/audiokey.go` in gospot).
 - **[spotDL](https://github.com/spotDL/spotify-downloader)** (MIT), for the idea
   of taking the metadata from Spotify and the audio from YouTube Music, and of
   looking a track up by ISRC first and then scoring candidates by name, artist,

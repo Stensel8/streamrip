@@ -1,18 +1,15 @@
 import asyncio
 import contextlib
 import logging
-import shutil
-import subprocess
 import sys
 import time
 from abc import ABC, abstractmethod
 lazy from collections.abc import Callable
 
-import click
-
 from ..client.spotify import DEVELOPER_DASHBOARD
 from ..console import console
 from ..exceptions import AuthenticationError, MissingCredentialsError
+from . import browser_login
 from .browser_login import browser_login_available, has_screen
 from .deezer_arl_capture import DeezerArlCaptureError, capture_deezer_arl_via_browser
 from .interactive import Confirm, Prompt
@@ -44,17 +41,11 @@ logger = logging.getLogger("streamrip")
 
 
 def launch(url: str) -> None:
-    """click.launch, but keeping the browser off the terminal: one already running
-    prints over the prompt there ("Opening in existing browser session.")."""
-    if sys.platform.startswith("linux") and shutil.which("xdg-open"):
-        subprocess.Popen(
-            ["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-        )
-    else:
-        click.launch(url)
+    """Open a link in the browser already running, keeping it off the terminal."""
+    browser_login.launch(url)
 
 
-def _open_login_link(url: str) -> None:
+def open_login_link(url: str) -> None:
     """Ask the system default browser to open a link already printed to the user."""
     # No browser available (e.g. over SSH): the printed link is the way there.
     with contextlib.suppress(Exception):
@@ -68,7 +59,7 @@ def _show_login_link(url: str) -> None:
     open it (a container, SSH): then the printed address is the way to the page.
     """
     console.print(f"Log in at [blue underline]{url}[/blue underline]")
-    _open_login_link(url)
+    open_login_link(url)
 
 
 def _choose_login(service: str, options: list[tuple[str, str]], default: str) -> str:
@@ -116,7 +107,7 @@ async def browser_code(
                 f"{label} must send you back to [bold]{redirect_uri}[/bold]; add "
                 "that to your app as a redirect URI if it says it is not allowed."
             )
-        _open_login_link(url)
+        open_login_link(url)
         return read(await wait_for_redirect(redirect_uri))
     console.print(f"\nOpen this link and log in:\n{url}\n")
     console.print(
@@ -325,7 +316,7 @@ class TidalPrompter(CredentialPrompter):
                 f"Go to [blue underline]{login_link}[/blue underline] to log into "
                 f"Tidal within {expires_in // 60} minutes.",
             )
-            _open_login_link(login_link)
+            open_login_link(login_link)
 
         # A few seconds early: Tidal's clock started before its answer arrived.
         deadline = time.monotonic() + expires_in - 5
@@ -609,7 +600,7 @@ class SpotifyPrompter(CredentialPrompter):
             "is Spotify's own once Soloist is set up, and a YouTube Music match "
             "until then.\n"
         )
-        _open_login_link(DEVELOPER_DASHBOARD)
+        open_login_link(DEVELOPER_DASHBOARD)
 
     async def _log_in(self):
         """One browser login: send the user to Spotify and take the code back."""

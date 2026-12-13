@@ -1,10 +1,13 @@
-// The wrap d-chain: the state's own advance, from the keyed table the
-// backend ships (dchain.bin, one 256-byte row per 7-bit key).
-package main
+// The wrap d-chain: a key state's own advance.
+//
+// The state picks one row of the permutation (state[0x2E4] & 0x7F) and the
+// chain is the orbit of state[0x0D] through it: one 256-byte row per key, and
+// four turns so a whole file is covered.
+package rip
 
 import "os"
 
-func wrapChain(state []byte, table []byte) ([]byte, error) {
+func chainOf(state, table []byte) ([]byte, error) {
 	if len(state) != 744 {
 		return nil, os.ErrInvalid
 	}

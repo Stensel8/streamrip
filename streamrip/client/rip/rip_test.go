@@ -1,6 +1,6 @@
 // The rip's own tests: the chain's shape, the wire format's round trip, and
 // the first blocks of a known keystream, pinned.
-package main
+package rip
 
 import (
 	"bytes"
@@ -31,7 +31,7 @@ func TestTheChainIsTheOrbitOfTheState(t *testing.T) {
 	state := make([]byte, 744)
 	state[0x2e4] = 0x21 // a row key
 	state[0x0d] = 0x7f
-	chain, err := wrapChain(state, table)
+	chain, err := chainOf(state, table)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,17 +78,15 @@ func TestTheWireFormatRoundTrips(t *testing.T) {
 // The first four blocks of the all-zero state's keystream, as the backend's
 // own reference measured them: a pin on the tables and the cipher together.
 // The wraps fold an 0x41 chain in, the way the reference was pinned.
-func TestUndoMakesTheKnownBlocks(t *testing.T) {
+func TestTheStreamMakesTheKnownBlocks(t *testing.T) {
 	state := make([]byte, 744) // the all-zero state
 	chain := bytes.Repeat([]byte{0x41}, 8)
-	mem := make([]byte, memSpan)
-	copy(mem[tablesAt:], keystreamTables)
-	copy(mem[stateAt:], state)
-	wrapped := 0
-	plain, err := undo(make([]byte, 64), mem, &wrapped, chain)
+	ks, err := newDecryptor(state, chain)
 	if err != nil {
 		t.Fatal(err)
 	}
+	plain := make([]byte, 64)
+	ks.Decrypt(plain, plain)
 	want, err := hex.DecodeString(
 		"8e169d765bad95f0d15d484bd2980573" +
 			"0f6df2fda9eb3f237267534a77e12e2a" +
@@ -102,17 +100,54 @@ func TestUndoMakesTheKnownBlocks(t *testing.T) {
 	}
 }
 
+// A chunked download hands the stream whatever the CDN gives back, so a block
+// split over two chunks must not slip a byte. This pins that: the same bytes in
+// uneven pieces have to give the same plaintext as one piece.
+func TestUnevenChunksStayInPhase(t *testing.T) {
+	state := make([]byte, 744)
+	chain := bytes.Repeat([]byte{0x41}, 8)
+	whole, err := newDecryptor(state, chain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := make([]byte, 96)
+	whole.Decrypt(want, want)
+
+	split, err := newDecryptor(state, chain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make([]byte, 96)
+	at := 0
+	for _, n := range []int{7, 1, 16, 40, 32} {
+		split.Decrypt(got[at:at+n], got[at:at+n])
+		at += n
+	}
+	if !bytes.Equal(got, want) {
+		t.Fatalf("uneven chunks drift:\n got: %x\nwant: %x", got, want)
+	}
+}
+
+func TestAStreamNeedsItsStateAndChain(t *testing.T) {
+	if _, err := newDecryptor(make([]byte, 743), []byte{1}); err == nil {
+		t.Fatal("a short state was accepted")
+	}
+	if _, err := newDecryptor(make([]byte, 744), nil); err == nil {
+		t.Fatal("a stream without a chain was accepted")
+	}
+}
+
 func TestTheKeyMaterialLivesUnderTheUsersData(t *testing.T) {
 	t.Setenv("STREAMRIP_KEYS_DIR", "")
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	want := filepath.Join(home, ".local", "share", "streamrip", "keys")
-	if got := keptStates(); got != want {
-		t.Fatalf("keptStates() = %q, want %q", got, want)
+	if got := keysDir(); got != want {
+		t.Fatalf("keysDir() = %q, want %q", got, want)
 	}
 	// Naming another one is for tests, and it wins.
 	t.Setenv("STREAMRIP_KEYS_DIR", "/tmp/elsewhere")
-	if got := keptStates(); got != "/tmp/elsewhere" {
-		t.Fatalf("keptStates() = %q, want the named one", got)
+	if got := keysDir(); got != "/tmp/elsewhere" {
+		t.Fatalf("keysDir() = %q, want the named one", got)
 	}
 }

@@ -1,6 +1,6 @@
 // Code generated from the protocol's read-only tables. DO NOT EDIT.
 
-package main
+package rip
 
 import "encoding/base64"
 

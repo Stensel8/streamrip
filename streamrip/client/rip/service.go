@@ -1,7 +1,7 @@
 // The service side of the rip: the wire format, the two questions the
 // backend asks (which lossless file a track has, where it is served), and
 // the file itself, in range chunks.
-package main
+package rip
 
 import (
 	"bytes"

@@ -900,8 +900,15 @@ def test_a_desktop_pairing_is_kept_once_it_is_done(tmp_path, monkeypatch):
         "_device_post",
         lambda url, fields, timeout=25: answers.pop(0),
     )
+    opened: list[str] = []
+    said: list[str] = []
+    monkeypatch.setattr(spotify_login, "open_login_link", opened.append)
     with Config(path) as config:
-        pair_desktop(config, say=lambda message: None)
+        pair_desktop(config, say=said.append)
+    # The desktop role is a second login: it opens in the browser carrying the
+    # code, so the user does not have to retype it.
+    assert opened == ["https://x?user_code=CODE"]
+    assert "CODE" in " ".join(said)
     state = tomlkit.parse((tmp_path / "state.toml").read_text())["spotify"]
     assert state["desktop_access_token"] == "a"
     assert state["desktop_refresh_token"] == "r"
@@ -937,7 +944,7 @@ async def test_the_client_id_of_an_app_is_asked_when_it_is_not_saved(
     prompter, monkeypatch
 ):
     prompter.config.session.spotify.client_id = ""
-    monkeypatch.setattr(prompter_module, "_open_login_link", lambda url: None)
+    monkeypatch.setattr(prompter_module, "open_login_link", lambda url: None)
     ask_with(monkeypatch, "  my-client-id  ", "2", PASTED)
 
     await prompter.prompt_and_login()
@@ -949,7 +956,7 @@ async def test_the_client_id_of_an_app_is_asked_when_it_is_not_saved(
 @pytest.mark.login
 async def test_the_browser_login_catches_the_code_itself(prompter, monkeypatch):
     opened = []
-    monkeypatch.setattr(prompter_module, "_open_login_link", opened.append)
+    monkeypatch.setattr(prompter_module, "open_login_link", opened.append)
     questions = ask_with(monkeypatch, "1")
     monkeypatch.setattr(
         prompter_module,

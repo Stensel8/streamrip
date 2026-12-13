@@ -42,6 +42,8 @@ def _no_browser(monkeypatch):
         raise BrowserOpened(f"a test tried to open {url}")
 
     for opener in (
+        "streamrip.rip.browser_login.launch",
+        "streamrip.rip.spotify_login.open_login_link",
         "streamrip.rip.prompter.launch",
         "streamrip.rip.accounts_cli.launch",
         "streamrip.rip.cli.launch",

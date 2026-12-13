@@ -23,6 +23,7 @@ from typing import Any, cast
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from ..exceptions import NonStreamableError
+from .browser_login import has_screen, open_login_link
 
 _DONE_PAGE = (
     b"<!doctype html><meta charset=utf-8><title>streamrip</title>"
@@ -216,9 +217,18 @@ def pair_desktop(config, say=print) -> None:
     # The pairing asks for a person's click: it does not hold the login
     # hostage for the code's whole lifetime, only for a couple of minutes.
     deadline = time.monotonic() + min(int(body.get("expires_in", 3599)), 120)
-    say(f"Pair the desktop role at {body.get('verification_url', 'spotify.com/pair')}")
-    if body.get("user_code"):
-        say(f"with the code {body['user_code']}")
+    # The desktop role is a second login: open it too, like the browser login.
+    url = str(body.get("verification_url") or "https://www.spotify.com/pair")
+    user_code = str(body.get("user_code") or "")
+    if user_code:
+        say(
+            "Spotify needs one more login: the desktop role.\n"
+            f"Enter the code {user_code} on {url}"
+        )
+    else:
+        say(f"Spotify needs one more login: the desktop role, at {url}")
+    if has_screen():
+        open_login_link(f"{url}?user_code={user_code}" if user_code else url)
     while time.monotonic() < deadline:
         status, answer = _device_post(
             DESKTOP_TOKEN,

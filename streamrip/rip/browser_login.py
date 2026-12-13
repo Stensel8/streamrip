@@ -9,16 +9,41 @@ own if there is none.
 """
 
 import asyncio
+import contextlib
 import logging
 import os
 import shutil
+import subprocess
 import sys
 from contextlib import asynccontextmanager
+
+import click
 
 from ..console import console
 from .interactive import Confirm
 
 logger = logging.getLogger("streamrip")
+
+
+def launch(url: str) -> None:
+    """Open `url` in the browser already open, keeping it off the terminal.
+
+    A login page is printed before it is opened, so a machine without a browser
+    (a container, an SSH session) reads the link and opens it elsewhere.
+    """
+    if sys.platform.startswith("linux") and shutil.which("xdg-open"):
+        # xdg-open echoes "Opening in existing browser session." over the prompt.
+        subprocess.Popen(
+            ["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        )
+    else:
+        click.launch(url)
+
+
+def open_login_link(url: str) -> None:
+    """Ask the system default browser to open a link already printed to the user."""
+    with contextlib.suppress(Exception):
+        launch(url)
 
 
 def has_screen() -> bool:

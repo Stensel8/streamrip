@@ -53,7 +53,7 @@ echo "QuickJS-ng: $("$venv_path/bin/python" -c 'from streamrip.client.quickjs im
 tool_dir="$HOME/.local/share/streamrip/rip"
 if command -v go >/dev/null 2>&1; then
     mkdir -p "$tool_dir"
-    if (cd "$script_dir/streamrip/client/rip" && go build -trimpath -ldflags="-s -w" -o "$tool_dir/rip" .); then
+    if (cd "$script_dir/streamrip/client/rip" && go build -trimpath -ldflags="-s -w" -o "$tool_dir/rip" ./cmd/rip); then
         echo "Rip tool: $tool_dir/rip"
     else
         echo "Rip tool: the build failed -- the direct backend is off until it builds"
