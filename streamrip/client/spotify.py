@@ -834,6 +834,7 @@ class SpotifyClient(Client):
         media_type: str,
         query: str,
         limit: int = 50,
+        *,
         offset: int = 0,
     ) -> list[dict]:
         """Search results as pages of {"items": [...]}, in the shape of the menu."""

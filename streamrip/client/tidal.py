@@ -256,7 +256,7 @@ class TidalClient(Client):
                 item["album"] = {**item["album"]}
                 await self._add_hires_format(item["album"], [item])
         if media_type in {"playlist", "album"}:
-            item["tracks"] = await self._get_tracks(url)
+            item["tracks"] = await self._tracks_at(url)
             if media_type == "album":
                 await self._add_hires_format(item, item["tracks"])
                 # Its tracks' requests then need no album request of their own.
@@ -320,7 +320,7 @@ class TidalClient(Client):
             }
         return album
 
-    async def _get_tracks(self, url: str) -> list[dict]:
+    async def _tracks_at(self, url: str) -> list[dict]:
         """The tracks of an album or playlist, fetched 100 at a time.
 
         Its items can include music videos, which can't be downloaded as
@@ -377,7 +377,7 @@ class TidalClient(Client):
         """A mix (a track's or an artist's radio, My Mix) as a playlist."""
         page, tracks = await asyncio.gather(
             self._api_request("pages/mix", {"mixId": mix_id, "deviceType": "BROWSER"}),
-            self._get_tracks(f"mixes/{mix_id}"),
+            self._tracks_at(f"mixes/{mix_id}"),
         )
         title = page.get("title") or "Tidal"
         return {

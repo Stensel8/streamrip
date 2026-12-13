@@ -304,9 +304,7 @@ class DeezerClient(Client):
             case "artist":
                 return await self._get_artist(item_id)
             case "label" if str(item_id).startswith("favorites:"):
-                return await self._get_user_favorite_albums(
-                    item_id.removeprefix("favorites:")
-                )
+                return await self._favorite_albums(item_id.removeprefix("favorites:"))
         raise ValueError(f"Deezer has no {media_type}s")
 
     async def _get_track(self, item_id: str) -> dict:
@@ -378,7 +376,7 @@ class DeezerClient(Client):
     async def _get_playlist(self, item_id: str) -> dict:
         item_id = str(item_id)
         if item_id.startswith("favorites:"):
-            return await self._get_user_favorites()
+            return await self._favorite_tracks()
         try:
             pl_metadata, pl_tracks = await asyncio.gather(
                 self.client.api.get_playlist(item_id),
@@ -417,7 +415,7 @@ class DeezerClient(Client):
             "track_total": len(tracks),
         }
 
-    async def _get_user_favorites(self) -> dict:
+    async def _favorite_tracks(self) -> dict:
         """The loved tracks of the account the ARL logged in to: the gateway
         takes no user, so the id in a favorites URL is not used. It answers
         about 25 at a time whatever `nb` says; `start` moves on by those."""
@@ -435,7 +433,7 @@ class DeezerClient(Client):
             "track_total": len(entries),
         }
 
-    async def _get_user_favorite_albums(self, user_id: str) -> dict:
+    async def _favorite_albums(self, user_id: str) -> dict:
         """The albums a profile has liked, label-shaped for LabelMetadata."""
         albums = await self.client.gw.get_user_albums(user_id, limit=self.max_favorites)
         return {

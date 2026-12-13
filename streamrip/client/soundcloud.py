@@ -121,6 +121,7 @@ class SoundcloudClient(Client):
         media_type: str,
         query: str,
         limit: int = 50,
+        *,
         offset: int = 0,
     ) -> list[dict]:
         self.check_search_type(media_type)

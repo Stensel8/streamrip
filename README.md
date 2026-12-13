@@ -227,6 +227,7 @@ of `streamrip web`.
 
 - [Playlists](docs/playlists.md): transfer, export, import and download your playlists and liked songs
 - [Web interface](docs/web.md): what it does, and why it should only run on your own machine
+- [Backends](docs/backends.md): the one surface Qobuz, Tidal, Deezer, Spotify and SoundCloud share
 - [Spotify](docs/spotify.md): how to log in, what works, and where the audio comes from
 - [CSV lists](docs/csv-lists.md): download a list from streamrip, Exportify or a spreadsheet
 - [Lyrics](docs/lyrics.md): where they come from and how to turn the lookup off
