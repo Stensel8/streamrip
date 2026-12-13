@@ -142,9 +142,7 @@ class DirectBackend:
             return
         if why:
             raise NonStreamableError(f"[direct] {why}")
-        raise NonStreamableError(
-            f"[direct] the rip tool exited with {process.returncode}"
-        )
+        raise NonStreamableError(f"[direct] the tool exited with {process.returncode}")
 
     def _check_stop(self, stop) -> None:
         if stop and stop.is_set():

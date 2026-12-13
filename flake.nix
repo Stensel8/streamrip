@@ -71,7 +71,7 @@
         inherit version;
         src = ./streamrip/client/rip;
         vendorHash = null;
-        subPackages = [ "cmd/rip" ];
+        subPackages = [ "cmd/streamrip" ];
         ldflags = [ "-s" "-w" ];
       };
 
@@ -87,7 +87,7 @@
       } ''
         makeWrapper ${venv}/bin/streamrip $out/bin/streamrip \
           --prefix PATH : ${lib.makeBinPath runtimeTools} \
-          --set-default STREAMRIP_RIP_TOOL ${rip}/bin/rip
+          --set-default STREAMRIP_TOOL ${rip}/bin/streamrip
       '';
 
       # Everything and the dev group: pytest and the rest.

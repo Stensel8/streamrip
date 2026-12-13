@@ -97,10 +97,10 @@ COPY streamrip ./streamrip
 RUN set -eux; \
     apt-get update -qq && apt-get install -y -qq --no-install-recommends \
         golang-go ca-certificates; \
-    mkdir -p /usr/local/lib/streamrip/rip; \
+    mkdir -p /usr/local/lib/streamrip; \
     cd streamrip/client/rip; \
     GOTOOLCHAIN=go1.27.5 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
-        -o /usr/local/lib/streamrip/rip/rip ./cmd/rip; \
+        -o /usr/local/lib/streamrip/streamrip ./cmd/streamrip; \
     rm -rf /var/lib/apt/lists/* /root/go /root/.cache/go-build
 # Reinstalled every time: uv would take streamrip's wheel from the cache as
 # long as pyproject.toml is unchanged, however much of the code changed.
@@ -134,7 +134,7 @@ ENV PATH=/opt/streamrip/bin:$PATH \
     COLORTERM=truecolor \
     HOME=/data \
     STREAMRIP_NO_UPDATE_CHECK=1 \
-    STREAMRIP_RIP_TOOL=/usr/local/lib/streamrip/rip/rip
+    STREAMRIP_TOOL=/usr/local/lib/streamrip/streamrip
 WORKDIR /data
 VOLUME /data
 # streamrip web --host 0.0.0.0, published on the host's 127.0.0.1 only.

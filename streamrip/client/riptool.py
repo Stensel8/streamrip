@@ -1,5 +1,6 @@
 """The direct backend's tool: the Go program that takes a track and finishes
-it as FLAC (~6.5 MB), built for every platform and attached to each release.
+it as FLAC (~6.5 MB), built for every platform and attached to each release as
+`streamrip-<os>-<arch>`.
 
 `path()` asks whether this machine has it, and costs nothing; `ensure()` finds
 it or fetches it once, at download time rather than at import. What is fetched
@@ -31,19 +32,22 @@ RELEASES = (
     f"https://opencommit.eu/Stensel8/streamrip/releases/download/v{__version__}",
 )
 # An install that says where the tool is means it: no other place is asked.
-OVERRIDE = "STREAMRIP_RIP_TOOL"
+OVERRIDE = "STREAMRIP_TOOL"
+# What it was called before everything here was named streamrip: still read, so
+# an install that set only that keeps working.
+ALSO_READ = ("STREAMRIP_RIP_TOOL",)
 # A system-wide install (the container, a package), outside anyone's home.
-SYSTEM = Path("/usr/local/lib/streamrip/rip/rip")
+SYSTEM = Path("/usr/local/lib/streamrip/streamrip")
 
 # This computer's release file, by sys.platform and platform.machine(), as
 # QuickJS-ng's are named there.
 ASSETS = frozendict(
     {
-        ("linux", "x86_64"): "rip-linux-amd64",
-        ("linux", "aarch64"): "rip-linux-arm64",
-        ("darwin", "arm64"): "rip-darwin-arm64",
-        ("darwin", "x86_64"): "rip-darwin-amd64",
-        ("win32", "AMD64"): "rip-windows-amd64.exe",
+        ("linux", "x86_64"): "streamrip-linux-amd64",
+        ("linux", "aarch64"): "streamrip-linux-arm64",
+        ("darwin", "arm64"): "streamrip-darwin-arm64",
+        ("darwin", "x86_64"): "streamrip-darwin-amd64",
+        ("win32", "AMD64"): "streamrip-windows-amd64.exe",
     }
 )
 
@@ -57,14 +61,17 @@ def _home() -> Path:
         base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
     else:
         base = Path.home() / ".local" / "share"
-    return base / "streamrip" / "rip"
+    return base / "streamrip"
 
 
 def locations() -> list[Path]:
     """Every place the tool may be, in the order they are asked."""
-    if override := os.environ.get(OVERRIDE):
-        return [Path(override)]
-    return [SYSTEM, _home() / "rip"]
+    for name in (OVERRIDE, *ALSO_READ):
+        if override := os.environ.get(name):
+            return [Path(override)]
+    # The third is where it lived when it was called by another name: an
+    # install from before then keeps working without fetching anything.
+    return [SYSTEM, _home() / "streamrip", _home() / "rip" / "rip"]
 
 
 def path() -> Path | None:
@@ -79,7 +86,7 @@ def ensure(verify_ssl: bool = True) -> Path | None:
         return found
     if (name := ASSETS.get((sys.platform, platform.machine()))) is None:
         return None
-    target = _home() / "rip"
+    target = _home() / "streamrip"
     with _fetching:
         if not target.is_file():
             for base in RELEASES:
@@ -88,7 +95,7 @@ def ensure(verify_ssl: bool = True) -> Path | None:
                     _fetch(f"{base}/{name}", sha256, target, verify_ssl)
                     break
                 except Exception as e:
-                    logger.debug("Could not fetch the rip tool from %s: %s", base, e)
+                    logger.debug("Could not fetch the tool from %s: %s", base, e)
             else:
                 logger.warning(
                     "Could not fetch the tool of the direct Spotify backend: "
@@ -120,7 +127,7 @@ def _fetch(url: str, sha256: str, path: Path, verify_ssl: bool):
     """`url` at `path`, all of it or nothing, when it is the file its sha256
     says it is."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    handle, name = tempfile.mkstemp(dir=path.parent, prefix="__rip_")
+    handle, name = tempfile.mkstemp(dir=path.parent, prefix="__streamrip_")
     os.close(handle)  # Windows moves no file that is still open
     part = Path(name)
     try:

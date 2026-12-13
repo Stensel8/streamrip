@@ -3,7 +3,8 @@
 # Podman and Docker
 
 The image has everything streamrip needs built in, including ffmpeg, the
-JavaScript runtime for Spotify, and the tool of its `direct` backend. It runs on amd64 and arm64 and is about 50 MiB
+JavaScript runtime for Spotify, and the tool of its `direct` backend
+(`/usr/local/lib/streamrip/streamrip`). It runs on amd64 and arm64 and is about 50 MiB
 to pull. It's distroless, so there's no shell inside, only streamrip. Tags are
 `latest` and every version, like `2.6.5`. The image is scanned for known
 vulnerabilities on every change and once a week.

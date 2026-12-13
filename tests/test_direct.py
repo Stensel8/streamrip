@@ -64,7 +64,7 @@ RUNS = (
 def _installed(monkeypatch, tool: Path) -> Path:
     """Point the backend at `tool` the way the container and the Nix package
     do, through the override that names it: the one place it then asks."""
-    monkeypatch.setenv("STREAMRIP_RIP_TOOL", str(tool))
+    monkeypatch.setenv(riptool.OVERRIDE, str(tool))
     return tool
 
 

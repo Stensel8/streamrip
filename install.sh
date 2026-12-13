@@ -51,16 +51,16 @@ echo "QuickJS-ng: $("$venv_path/bin/python" -c 'from streamrip.client.quickjs im
 # The direct backend's tool: built now, when Go is around, so nothing has to
 # be fetched later. Without it streamrip fetches this release's build on the
 # first direct track.
-tool_dir="$HOME/.local/share/streamrip/rip"
+tool_dir="$HOME/.local/share/streamrip"
 if command -v go >/dev/null 2>&1; then
     mkdir -p "$tool_dir"
-    if (cd "$script_dir/streamrip/client/rip" && GOTOOLCHAIN=go1.27.5 go build -trimpath -ldflags="-s -w" -o "$tool_dir/rip" ./cmd/rip); then
-        echo "Rip tool: $tool_dir/rip"
+    if (cd "$script_dir/streamrip/client/rip" && GOTOOLCHAIN=go1.27.5 go build -trimpath -ldflags="-s -w" -o "$tool_dir/streamrip" ./cmd/streamrip); then
+        echo "The direct tool: $tool_dir/streamrip"
     else
-        echo "Rip tool: the build failed -- the first direct track fetches it then"
+        echo "The direct tool: the build failed -- the first direct track fetches it then"
     fi
 else
-    echo "Rip tool: not built (no Go found) -- the first direct track fetches it then"
+    echo "The direct tool: not built (no Go found) -- the first direct track fetches it then"
 fi
 echo
 # A script run via `bash` or `curl | bash` executes in a child process, so it

@@ -18,32 +18,37 @@ from streamrip.client import riptool
 BINARY = b"\x7fELF not really, but its sha256 is the point"
 SHA256 = hashlib.sha256(BINARY).hexdigest()
 REF = "https://example.invalid/download/v1.2.3"
-ASSET = "rip-test"
+ASSET = "streamrip-test"
 
 
 @pytest.fixture
 def release(monkeypatch, tmp_path):
     """A machine that has the tool nowhere, a release that has it, and
     streamrip's own place under tmp_path."""
-    monkeypatch.delenv(riptool.OVERRIDE, raising=False)
-    monkeypatch.setattr(riptool, "_home", lambda: tmp_path / "rip")
+    for name in (riptool.OVERRIDE, *riptool.ALSO_READ):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(riptool, "_home", lambda: tmp_path / "home")
     monkeypatch.setattr(riptool, "RELEASES", (REF,))
-    monkeypatch.setattr(riptool, "SYSTEM", tmp_path / "system" / "rip")
+    monkeypatch.setattr(riptool, "SYSTEM", tmp_path / "system" / "streamrip")
     monkeypatch.setattr(riptool, "ASSETS", {(sys.platform, platform.machine()): ASSET})
-    return tmp_path / "rip" / "rip"
+    return tmp_path / "home" / "streamrip"
 
 
 # --- where it may be ----------------------------------------------------------
 
 
 def test_the_tool_is_asked_where_a_package_would_put_it(monkeypatch, tmp_path):
-    monkeypatch.delenv(riptool.OVERRIDE, raising=False)
-    monkeypatch.setattr(riptool, "SYSTEM", tmp_path / "system" / "rip")
+    for name in (riptool.OVERRIDE, *riptool.ALSO_READ):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(riptool, "SYSTEM", tmp_path / "system" / "streamrip")
     monkeypatch.setattr(riptool, "_home", lambda: tmp_path / "home")
 
+    # The last one is where it lived under its old name, so an install from
+    # before the rename keeps working without fetching anything.
     assert riptool.locations() == [
-        tmp_path / "system" / "rip",
-        tmp_path / "home" / "rip",
+        tmp_path / "system" / "streamrip",
+        tmp_path / "home" / "streamrip",
+        tmp_path / "home" / "rip" / "rip",
     ]
 
 
@@ -58,9 +63,9 @@ def test_the_override_is_the_only_place_asked(monkeypatch, tmp_path):
 def test_the_tool_is_found_where_it_already_is(monkeypatch, tmp_path):
     """`install.sh` builds it into streamrip's own place, and nothing else is
     asked: the system path is not even looked at."""
-    tool = tmp_path / "rip"
+    tool = tmp_path / "streamrip"
     tool.write_text("")
-    monkeypatch.setattr(riptool, "SYSTEM", tmp_path / "system" / "rip")
+    monkeypatch.setattr(riptool, "SYSTEM", tmp_path / "system" / "streamrip")
     monkeypatch.setattr(riptool, "_home", lambda: tmp_path)
 
     assert riptool.path() == tool
@@ -95,7 +100,9 @@ def test_a_file_that_is_not_its_sha256_is_not_installed(release):
 
     assert riptool.ensure() is None
     assert not release.exists()
-    assert not list(release.parent.glob("__rip_*")), "half a download was left behind"
+    assert not list(release.parent.glob("__streamrip_*")), (
+        "half a download was left behind"
+    )
 
 
 @responses.activate
