@@ -49,6 +49,24 @@ jobs:
       # New files (another hash in a name) count too, not only changed ones.
       - run: git status --porcelain -- ../streamrip/web/static/app | tee /dev/stderr | (! grep -q .)
 
+  # The tool of the direct Spotify backend, in streamrip/client/rip: the only
+  # Go in the tree, and nothing else here looks at it. No setup action: the
+  # runner's Go reads `go 1.27` from go.mod and fetches that toolchain itself.
+  go:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: streamrip/client/rip
+    steps:
+      - uses: https://opencommit.eu/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # gofmt says nothing itself: a file it would change is the failure.
+      - run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - run: go vet ./...
+      - run: go build ./...
+      - run: go test ./...
+
   test:
     runs-on: ubuntu-latest
     steps:
