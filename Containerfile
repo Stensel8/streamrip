@@ -89,6 +89,17 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     find /opt/streamrip -type f \( -name '*.so' -o -name '*.so.*' \) -exec strip --strip-unneeded {} +
 COPY README.md LICENSE ./
 COPY streamrip ./streamrip
+# The direct Spotify backend's tool, built from the same source in this stage,
+# so the image never fetches a binary: Debian's Go downloads the 1.27 that
+# go.mod names, and the result is one static file with no runtime needs.
+RUN set -eux; \
+    apt-get update -qq && apt-get install -y -qq --no-install-recommends \
+        golang-go ca-certificates; \
+    mkdir -p /usr/local/lib/streamrip/rip; \
+    cd streamrip/client/rip; \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
+        -o /usr/local/lib/streamrip/rip/rip ./cmd/rip; \
+    rm -rf /var/lib/apt/lists/* /root/go /root/.cache/go-build
 # Reinstalled every time: uv would take streamrip's wheel from the cache as
 # long as pyproject.toml is unchanged, however much of the code changed.
 RUN --mount=type=cache,target=/root/.cache/uv \
@@ -110,6 +121,8 @@ LABEL org.opencontainers.image.title="streamrip" \
 COPY --from=build /opt/python /opt/python
 COPY --from=tools /usr/local/bin/ffmpeg /usr/local/bin/qjs /usr/local/bin/
 COPY --from=build /opt/streamrip /opt/streamrip
+# The tool is outside HOME (/data, a volume): one copy for every container.
+COPY --from=build /usr/local/lib/streamrip /usr/local/lib/streamrip
 
 # No USER: under rootless Podman, root in the container is whoever started it,
 # so the files in /data are theirs. Docker users add `--user "$(id -u):$(id -g)"`.
@@ -118,7 +131,8 @@ COPY --from=build /opt/streamrip /opt/streamrip
 ENV PATH=/opt/streamrip/bin:$PATH \
     COLORTERM=truecolor \
     HOME=/data \
-    STREAMRIP_NO_UPDATE_CHECK=1
+    STREAMRIP_NO_UPDATE_CHECK=1 \
+    STREAMRIP_RIP_TOOL=/usr/local/lib/streamrip/rip/rip
 WORKDIR /data
 VOLUME /data
 # streamrip web --host 0.0.0.0, published on the host's 127.0.0.1 only.

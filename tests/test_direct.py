@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from streamrip.client import riptool
 from streamrip.client.direct import DirectBackend
 from streamrip.config import Config
 from streamrip.exceptions import NonStreamableError
@@ -92,6 +93,17 @@ def test_the_backend_is_on_when_the_tool_is_there(direct, tmp_path, monkeypatch)
     tool.write_text("")
     _installed(monkeypatch, tool)
     assert backend.supported is True
+
+
+def test_a_machine_without_the_tool_is_told_so(direct, tmp_path, monkeypatch):
+    """Nowhere to find it, and no build for this platform: the track is refused
+    with a reason, not a traceback."""
+    _config, backend, _ = direct
+    _installed(monkeypatch, tmp_path / "not-built")
+    monkeypatch.setattr(riptool, "ASSETS", {})
+
+    with pytest.raises(NonStreamableError, match="not on this machine"):
+        backend.capture(URI, 0.25, tmp_path / "t.flac", lambda n: None)
 
 
 def test_the_backend_needs_no_pairing(direct):

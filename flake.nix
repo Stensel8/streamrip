@@ -61,6 +61,18 @@
       venv = pythonSet.mkVirtualEnv "streamrip-env" workspace.deps.default;
       runtimeTools = [ pkgs.ffmpeg-headless pkgs.quickjs-ng pkgs.chromium ];
 
+      # The direct Spotify backend's tool: the Go in the tree, with no
+      # dependencies of its own. Built here, so the package fetches nothing at
+      # run time; the wrapper names it, which is also how the container does.
+      rip = pkgs.buildGoModule {
+        pname = "streamrip-rip";
+        inherit version;
+        src = ./streamrip/client/rip;
+        vendorHash = null;
+        subPackages = [ "cmd/rip" ];
+        ldflags = [ "-s" "-w" ];
+      };
+
       streamrip = pkgs.runCommand "streamrip-${version}" {
         nativeBuildInputs = [ pkgs.makeWrapper ];
         meta = {
@@ -72,7 +84,8 @@
         };
       } ''
         makeWrapper ${venv}/bin/streamrip $out/bin/streamrip \
-          --prefix PATH : ${lib.makeBinPath runtimeTools}
+          --prefix PATH : ${lib.makeBinPath runtimeTools} \
+          --set-default STREAMRIP_RIP_TOOL ${rip}/bin/rip
       '';
 
       # Everything and the dev group: pytest and the rest.
