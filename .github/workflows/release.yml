@@ -20,12 +20,17 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false  # a release builds from nothing a cache could alter
+      # The runner has no Go of its own; the tool is built here, so it brings
+      # the same patch the image ships.
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: "1.27.5"
       - run: uv build
       # The direct backend's tool, for every platform it runs on: one static
       # binary each, no cgo, named like everything else this project ships, and
       # the sums the fetch checks them against. Go is
       # on the runner; `go 1.27` in go.mod fetches that toolchain itself.
-      - name: Build the rip tool
+      - name: Build the tool
         run: |
           set -euo pipefail
           mkdir -p dist
