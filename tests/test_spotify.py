@@ -877,9 +877,15 @@ def test_spotify_credentials_are_written_when_the_config_is_saved(tmp_path):
     assert "client_id" not in tomlkit.parse(path.read_text())["spotify"]
 
 
-def test_a_desktop_pairing_is_kept_once_it_is_done(tmp_path, monkeypatch):
+@pytest.mark.parametrize("screen", [True, False], ids=["with a screen", "without one"])
+def test_a_desktop_pairing_is_kept_once_it_is_done(tmp_path, monkeypatch, screen):
     """A pairing that leaves no trace in state.toml is one the direct
-    backend cannot refresh: it is saved as it happens."""
+    backend cannot refresh: it is saved as it happens.
+
+    A machine with no screen pairs all the same: the code is printed instead
+    of opened, which is why this is asked here rather than left to whichever
+    machine runs the tests.
+    """
     path = tmp_path / "config.toml"
     set_user_defaults(path)
     answers = [
@@ -902,12 +908,14 @@ def test_a_desktop_pairing_is_kept_once_it_is_done(tmp_path, monkeypatch):
     )
     opened: list[str] = []
     said: list[str] = []
+    monkeypatch.setattr(spotify_login, "has_screen", lambda: screen)
     monkeypatch.setattr(spotify_login, "open_login_link", opened.append)
     with Config(path) as config:
         pair_desktop(config, say=said.append)
-    # The desktop role is a second login: it opens in the browser carrying the
-    # code, so the user does not have to retype it.
-    assert opened == ["https://x?user_code=CODE"]
+    # The desktop role is a second login: with a screen it opens in the browser
+    # carrying the code, so the user does not have to retype it.
+    if screen:
+        assert opened == ["https://x?user_code=CODE"]
     assert "CODE" in " ".join(said)
     state = tomlkit.parse((tmp_path / "state.toml").read_text())["spotify"]
     assert state["desktop_access_token"] == "a"
