@@ -245,6 +245,11 @@ isn't one. CI skips the login and session tests. [checks/](checks/README.md)
 lets you run those yourself, along with the real-account checks and everything
 CI does.
 
+`tests/test_no_duplication.py` fails when the same function body appears twice
+(ignoring the names and constants a copy-paste changes, and ignoring anything
+shorter than eight lines). Share the part the two have in common, or add the
+pair to that file's `ALLOWED` with the reason it stays separate.
+
 ## Acknowledgements
 
 streamrip was written by [nathom](https://github.com/nathom) (consider

@@ -10,7 +10,7 @@ from rich.markup import escape
 from ..console import console, plural
 from ..metadata import ArtistMetadata, LabelMetadata
 from .album import Album, PendingAlbum
-from .media import Media, PendingItem
+from .media import Media, PendingItem, log_failure
 lazy from ..client import Client
 lazy from ..config import ArtistFilterConfig, Config
 
@@ -46,7 +46,7 @@ async def rip_albums(
             if album is not None and wanted(album):
                 await album.rip()
         except Exception as e:
-            logger.error("Error downloading album: %s: %s", type(e).__name__, e)
+            log_failure("downloading album", e)
 
 
 @dataclass(slots=True)
@@ -83,7 +83,7 @@ class Artist(Media):
                 if (album := await item.resolve()) is not None:
                     albums.append(album)
             except Exception as e:
-                logger.error("Error resolving album: %s: %s", type(e).__name__, e)
+                log_failure("resolving album", e)
         # The other filters first: repeats picks among what they keep.
         albums = [a for a in albums if self._wanted(a, filters)]
         if filters.repeats:
@@ -93,7 +93,7 @@ class Artist(Media):
             try:
                 await album.rip()
             except Exception as e:
-                logger.error("Error downloading album: %s: %s", type(e).__name__, e)
+                log_failure("downloading album", e)
 
     async def _download_async(self, filters: ArtistFilterConfig):
         """Resolve and download albums one at a time, without repeats filtering."""

@@ -67,13 +67,23 @@ class PendingItem(Pending):
             return None
 
 
+def log_failure(action: str, error: Exception, subject: str = "") -> None:
+    """One line for a failure, in one shape for the whole run.
+
+    Always with the type: some exceptions carry an empty message (#938), and
+    "Error downloading track: " alone says nothing at all.
+    """
+    what = f"{action} {subject}".strip()
+    logger.error("Error %s: %s: %s", what, type(error).__name__, error)
+
+
 async def resolve_or_none(pending: Pending) -> Media | None:
     """Resolve one item; a failure is logged and costs only that item."""
     try:
         return await pending.resolve()
     except Exception as e:
         item = getattr(pending, "id", "")
-        logger.error("Error resolving %s: %s: %s", item, type(e).__name__, e)
+        log_failure("resolving", e, item)
         if pending.is_track:
             # As failed as a track that fails later: without this it was in
             # no summary and `repair` had nothing to retry.
@@ -132,7 +142,7 @@ async def rip_tracks(
             return await item.look_up() is not None
         except Exception as e:
             item_id = getattr(item, "id", "")
-            logger.error("Error looking up %s: %s: %s", item_id, type(e).__name__, e)
+            log_failure("looking up", e, item_id)
             return False
         finally:
             looking_up.update(1)
@@ -158,8 +168,7 @@ async def rip_tracks(
         except TrackDownloadFailedError:
             pass  # already logged and recorded by Track.download()
         except Exception as e:
-            # Include the type: some exceptions have an empty message (#938).
-            logger.error("Error downloading track: %s: %s", type(e).__name__, e)
+            log_failure("downloading track", e)
         finally:
             progress.overall_advance(enabled=progress_bars)
 
