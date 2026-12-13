@@ -716,6 +716,27 @@ async def test_a_track_soloist_fails_is_downloaded_again_from_youtube_music(
     assert track.downloadable is youtube
 
 
+async def test_a_track_from_youtube_is_not_recorded_as_spotify(
+    refused_track, monkeypatch
+):
+    """A fallback is not Spotify's download. Recorded as one, every later run
+    skipped the track and the lossless copy was never fetched, however much the
+    login or the pairing had been fixed in between."""
+    track, _client, youtube = refused_track()
+    track.db = MagicMock()
+
+    await track.download()
+    assert track.downloadable is youtube
+
+    monkeypatch.setattr("streamrip.media.track.tag_file", AsyncMock())
+    monkeypatch.setattr(Track, "_look_up_lyrics", AsyncMock())
+    monkeypatch.setattr(Track, "_fill_replaygain", AsyncMock())
+    monkeypatch.setattr(Track, "_remove_lossy_copies", MagicMock())
+    await track.postprocess()
+
+    assert track.db.set_downloaded.call_args.args[:2] == ("youtube", "1")
+
+
 async def test_the_fallback_happens_once(refused_track):
     track, client, _ = refused_track(youtube_fails=True)
 

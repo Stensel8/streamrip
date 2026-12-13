@@ -260,18 +260,19 @@ async def test_a_soloist_pairing_that_is_gone_says_so(config, monkeypatch, tmp_p
     assert "login spotify" in found.hint
 
 
-async def test_direct_asks_nothing_of_its_owner_beyond_the_login(
+async def test_direct_with_its_tool_says_the_key_is_what_is_missing(
     config, monkeypatch, tmp_path
 ):
-    """The tool is there, so nothing is missing: the key material is the
-    tool's own business, and verify has nothing to warn about."""
+    """The tool being there is not the whole story: it needs an audio key per
+    file, which this build cannot get from Spotify yet. Saying so is the
+    difference between a surprise and a known state."""
     log_in_to_spotify(config, monkeypatch, reply={"product": "premium"})
     monkeypatch.setattr(verify_module, "tool_ready", lambda: True)
     c = config.session.spotify
     c.backend = "direct"
     (found,) = await verify_module.verify(config, ("spotify",))
     assert found.state == "ok"
-    assert found.hint == ""
+    assert "needs an audio key per file" in found.hint
     assert found.formats == "FLAC up to 24-bit/44.1 kHz"
 
 

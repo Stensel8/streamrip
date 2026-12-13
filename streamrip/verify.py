@@ -75,6 +75,12 @@ def _spotify_hint(config: Config) -> str:
             "track fetches it once (install.sh builds it instead when it finds "
             "Go)"
         )
+    if c.backend == "direct" and tool_ready():
+        return (
+            "the direct backend is on, but it needs an audio key per file and "
+            "this build cannot get one from Spotify yet: Spotify's tracks come "
+            "from YouTube Music"
+        )
     if c.backend == "soloist" and c.soloist_api_key and not SoloistBackend(c).paired():
         return "the Soloist pairing is gone: streamrip login spotify pairs it again"
     return ""

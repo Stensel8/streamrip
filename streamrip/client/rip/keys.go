@@ -33,7 +33,9 @@ func loadState(fileID []byte) ([]byte, error) {
 	path := filepath.Join(keysDir(), hex.EncodeToString(fileID)+".json")
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("no key material for %x: %s is missing", fileID, path)
+		return nil, fmt.Errorf(
+			"Spotify's audio key for %x is not here (%s), and this build cannot "+
+				"work one out: the track comes from YouTube Music", fileID, path)
 	}
 	var entry struct {
 		State string `json:"state"`

@@ -93,6 +93,9 @@ class Track(Media):
     # so download()/postprocess() skip it instead of fetching a redundant
     # lossy copy.
     _skip_lossy_duplicate: bool = False
+    # Set when this track's lossless backend refused it and its bytes came from
+    # YouTube Music instead: what postprocess records it as.
+    _fallback_used: bool = False
 
     async def rip(self):
         """Record failures from every processing phase for summaries and repair."""
@@ -419,8 +422,14 @@ class Track(Media):
                 )
 
         self._remove_lossy_copies()
+        # A track that came from YouTube Music because Spotify's own audio was
+        # refused is not Spotify's download: recorded as one, every later run
+        # skips it and the lossless copy is never fetched (a login or a pairing
+        # fixed in between changed nothing).
         self.db.set_downloaded(
-            self.downloadable.source, self.meta.info.id, path=self.download_path
+            "youtube" if self._fallback_used else self.downloadable.source,
+            self.meta.info.id,
+            path=self.download_path,
         )
 
     async def _look_up_lyrics(self):

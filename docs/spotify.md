@@ -118,9 +118,14 @@ To build it yourself, for a machine that fetches nothing: `go build -o
 `./...` builds both.
 
 The tool takes and finishes each track in one pass, fast; streamrip hands it
-the track and the login, and says its progress. What the tool works out for a
-file it works out once and keeps in `~/.local/share/streamrip/keys`, its own
-business: nothing for you to name, fill or look after. The login is
+the track and the login, and says its progress.
+
+What it still needs is the audio key: one 744-byte state per file, kept in
+`~/.local/share/streamrip/keys`, which this build can read but not yet work out
+— Spotify's key endpoint refuses the accounts it was asked with. Until that is
+solved, a `direct` track ends at "no audio key for file …" and comes from
+YouTube Music instead. Naming a `SOLOIST_API_KEY` and the `soloist` backend is
+the working lossless path meanwhile. The login is
 streamrip's too — `streamrip login spotify` also pairs the desktop role the
 lossless endpoints want, and the backend refreshes it itself.
 
