@@ -1,4 +1,6 @@
-// The rip CLI: one track, taken from the service and finished as a file.
+// The direct backend's helper, not a command anyone types: streamrip builds it
+// and calls it once per track. The command you use is `streamrip`; this binary
+// only exists so the decode runs in one small process of its own.
 //
 //	rip <track id> <duration s> <out path>
 //

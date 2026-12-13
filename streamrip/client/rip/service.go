@@ -162,12 +162,9 @@ func ask(client *http.Client, token, url string, body []byte) ([]byte, int, erro
 
 // whichLossless asks the service which lossless file the track has.
 func whichLossless(client *http.Client, token, trackID string) (audioFile, error) {
-	var body []byte
-	body = putFieldBytes(body, 1, []byte("spotify:track:"+trackID))
-	sub := putFieldInt(nil, 1, 10)
-	body = putFieldBytes(body, 2, sub)
-	sub = putFieldInt(nil, 1, 5)
-	body = putFieldBytes(body, 2, sub)
+	body := putFieldBytes(nil, 1, []byte("spotify:track:"+trackID))
+	body = putFieldBytes(body, 2, putFieldInt(nil, 1, 10))
+	body = putFieldBytes(body, 2, putFieldInt(nil, 1, 5))
 	body = putFieldBytes(nil, 2, body)
 
 	raw, status, err := ask(client, token, api+"/extended-metadata/v0/extended-metadata", body)
@@ -181,46 +178,98 @@ func whichLossless(client *http.Client, token, trackID string) (audioFile, error
 	if err != nil {
 		return audioFile{}, err
 	}
-	var found []audioFile
-	for _, entity := range whole[2] {
-		one, err := parseMsg(entity.b)
-		if err != nil || len(one[2]) == 0 || one[2][0].n != 5 { // extension_kind
-			continue
-		}
-		for _, data := range one[3] { // extension_data[]
-			any, err := parseMsg(data.b)
-			if err != nil || len(any[3]) == 0 { // Any: {1: type, 2: value}
-				continue
-			}
-			value, err := parseMsg(any[3][0].b)
-			if err != nil || len(value[2]) == 0 {
-				continue
-			}
-			response, err := parseMsg(value[2][0].b)
-			if err != nil {
-				continue
-			}
-			for _, entry := range response[1] { // AudioFilesExtensionResponse
-				inner, err := parseMsg(entry.b)
-				if err != nil || len(inner[1]) == 0 { // ExtendedAudioFile
-					continue
-				}
-				audio, err := parseMsg(inner[1][0].b) // .file
-				if err != nil || len(audio[2]) == 0 || len(audio[1]) == 0 {
-					continue
-				}
-				found = append(found, audioFile{format: audio[2][0].n, fileID: audio[1][0].b})
-			}
-		}
-	}
+	files := losslessFiles(whole)
 	for _, wanted := range []uint64{flac24, flac} {
-		for _, file := range found {
+		for _, file := range files {
 			if file.format == wanted {
 				return file, nil
 			}
 		}
 	}
 	return audioFile{}, errors.New("the track has no lossless file (only lossy formats)")
+}
+
+// losslessFiles digs the FLAC24 and FLAC16 entries out of the extended-metadata
+// answer. The envelope is
+//
+//	{2: entity*} -> {2: extension_kind, 3: extension_data*}
+//	  -> Any{3: value} -> {2: response} -> {1: entry*}
+//	  -> {1: ExtendedAudioFile{1: file{1: 20-byte id, 2: format}}}
+//
+// Every level is read by the same two helpers, so a level that gains a field
+// cannot silently shift the ones under it.
+func losslessFiles(whole msg) []audioFile {
+	var found []audioFile
+	for _, entity := range submessages(whole[2]) {
+		if kind, ok := firstInt(entity, 2); !ok || kind != 5 { // extension_kind
+			continue
+		}
+		for _, any := range submessages(entity[3]) { // extension_data[] holds an Any
+			value, ok := firstMessage(any, 3) // Any{1: type, 3: value}
+			if !ok {
+				continue
+			}
+			response, ok := firstMessage(value, 2)
+			if !ok {
+				continue
+			}
+			for _, entry := range submessages(response[1]) { // AudioFilesExtensionResponse
+				audio, ok := firstMessage(entry, 1) // ExtendedAudioFile.file{1: id, 2: format}
+				if !ok {
+					continue
+				}
+				id, ok := firstBytes(audio, 1)
+				format, hasFormat := firstInt(audio, 2)
+				if !ok || !hasFormat || len(id) != 20 {
+					continue
+				}
+				found = append(found, audioFile{format: format, fileID: id})
+			}
+		}
+	}
+	return found
+}
+
+// firstMessage is the first length-delimited field n of m, parsed.
+func firstMessage(m msg, n uint64) (msg, bool) {
+	b, ok := firstBytes(m, n)
+	if !ok {
+		return nil, false
+	}
+	sub, err := parseMsg(b)
+	if err != nil {
+		return nil, false
+	}
+	return sub, true
+}
+
+// firstBytes is the first length-delimited field n of m.
+func firstBytes(m msg, n uint64) ([]byte, bool) {
+	values := m[n]
+	if len(values) == 0 || len(values[0].b) == 0 {
+		return nil, false
+	}
+	return values[0].b, true
+}
+
+// firstInt is the first varint field n of m.
+func firstInt(m msg, n uint64) (uint64, bool) {
+	values := m[n]
+	if len(values) == 0 {
+		return 0, false
+	}
+	return values[0].n, true
+}
+
+// submessages parses every length-delimited value of one field.
+func submessages(values []val) []msg {
+	out := make([]msg, 0, len(values))
+	for _, one := range values {
+		if sub, err := parseMsg(one.b); err == nil {
+			out = append(out, sub)
+		}
+	}
+	return out
 }
 
 type statusError struct{ code int }
@@ -276,14 +325,24 @@ func where(client *http.Client, token string, file audioFile) (string, error) {
 	return urls[0], nil
 }
 
+// rangeRequest is one range GET of the file at url, with the headers the CDN
+// wants; it is the one thing both the length probe and the download do.
+func rangeRequest(url string, from, to int) (*http.Request, error) {
+	request, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	request.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", from, to))
+	request.Header.Set("User-Agent", headers["User-Agent"])
+	return request, nil
+}
+
 // howLong is how long the whole file is, from one small range request.
 func howLong(client *http.Client, url string) (int, error) {
-	request, err := http.NewRequest(http.MethodGet, url, nil)
+	request, err := rangeRequest(url, 0, 15)
 	if err != nil {
 		return 0, err
 	}
-	request.Header.Set("Range", "bytes=0-15")
-	request.Header.Set("User-Agent", headers["User-Agent"])
 	response, err := client.Do(request)
 	if err != nil {
 		return 0, err
@@ -318,12 +377,10 @@ func take(client *http.Client, url string, total int, write func([]byte) error) 
 		if end > total {
 			end = total
 		}
-		request, err := http.NewRequest(http.MethodGet, url, nil)
+		request, err := rangeRequest(url, offset, end-1)
 		if err != nil {
 			return err
 		}
-		request.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", offset, end-1))
-		request.Header.Set("User-Agent", headers["User-Agent"])
 		response, err := client.Do(request)
 		if err != nil {
 			return fmt.Errorf("the storage is unreachable: %w", err)

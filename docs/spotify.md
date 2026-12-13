@@ -104,7 +104,11 @@ build failed — the backend is off and the audio is YouTube Music's.
 
 Build it by hand with `go build -o <somewhere>/rip ./cmd/rip` in
 `streamrip/client/rip`; the rest of that directory is the library it uses, and
-`./...` builds both. The tool takes and finishes each track in one pass, fast; streamrip hands it
+`./...` builds both. A wheel or an sdist carries the Python only, so `pip
+install streamrip` needs no Go at all and takes the YouTube path for Spotify's
+audio; the FLAC path comes with a clone and `./install.sh`.
+
+The tool takes and finishes each track in one pass, fast; streamrip hands it
 the track and the login, and says its progress. What the tool works out for a
 file it works out once and keeps in `~/.local/share/streamrip/keys`, its own
 business: nothing for you to name, fill or look after. The login is

@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"strconv"
@@ -90,36 +91,63 @@ func Rip(trackID string, duration float64, outPath, token string) error {
 		return fail(ExitStaleLogin, errors.New("no login in STREAMRIP_SPOTIFY_TOKEN"))
 	}
 	client := newClient()
+	job, err := prepare(client, token, trackID)
+	if err != nil {
+		return err
+	}
+	if err := writeFLAC(outPath, client, job); err != nil {
+		return err
+	}
+	if err := aboutRight(outPath, duration); err != nil {
+		os.Remove(outPath)
+		return fail(ExitWrongFile, err)
+	}
+	return nil
+}
 
+// job is everything one rip needs before its first byte: where the file is, how
+// long it is, and how to unwrap it.
+type job struct {
+	url   string
+	total int
+	keys  *Decryptor
+}
+
+// prepare asks the service for the track's lossless file, loads that file's key
+// state, and builds the keystream. It returns the failure already coded, since
+// every step has its own exit code.
+func prepare(client *http.Client, token, trackID string) (job, error) {
 	file, err := whichLossless(client, token, trackID)
 	if err != nil {
-		return fail(ExitService, err)
+		return job{}, fail(ExitService, err)
 	}
-
 	state, err := loadState(file.fileID)
 	if err != nil {
-		return fail(ExitNoKeys, err)
+		return job{}, fail(ExitNoKeys, err)
 	}
-
 	chain, err := chainOf(state, dChain)
 	if err != nil {
-		return fail(ExitNoKeys, fmt.Errorf("the d-chain: %w", err))
+		return job{}, fail(ExitNoKeys, fmt.Errorf("the d-chain: %w", err))
 	}
-
-	ks, err := newDecryptor(state, chain)
+	keys, err := newDecryptor(state, chain)
 	if err != nil {
-		return fail(ExitNoKeys, fmt.Errorf("the keystream: %w", err))
+		return job{}, fail(ExitNoKeys, fmt.Errorf("the keystream: %w", err))
 	}
-
 	url, err := where(client, token, file)
 	if err != nil {
-		return fail(ExitService, err)
+		return job{}, fail(ExitService, err)
 	}
 	total, err := howLong(client, url)
 	if err != nil {
-		return fail(ExitService, err)
+		return job{}, fail(ExitService, err)
 	}
+	return job{url: url, total: total, keys: keys}, nil
+}
 
+// writeFLAC takes the file from its CDN and writes it unwrapped, reporting the
+// bytes written as it goes. A file that does not start with fLaC means the key
+// state belongs to another file, and a half-written file is removed again.
+func writeFLAC(outPath string, client *http.Client, job job) error {
 	out, err := os.Create(outPath)
 	if err != nil {
 		return fail(ExitUsage, err)
@@ -128,7 +156,7 @@ func Rip(trackID string, duration float64, outPath, token string) error {
 	first := true
 	write := func(chunk []byte) error {
 		plain := make([]byte, len(chunk))
-		ks.Decrypt(plain, chunk)
+		job.keys.Decrypt(plain, chunk)
 		if first {
 			if string(plain[:4]) != "fLaC" {
 				return &wrongKeys{}
@@ -144,7 +172,8 @@ func Rip(trackID string, duration float64, outPath, token string) error {
 		}
 		return nil
 	}
-	if err := take(client, url, total, write); err != nil {
+	err = take(client, job.url, job.total, write)
+	if err != nil {
 		out.Close()
 		os.Remove(outPath)
 		if _, ok := err.(*wrongKeys); ok {
@@ -154,11 +183,6 @@ func Rip(trackID string, duration float64, outPath, token string) error {
 	}
 	if err := out.Close(); err != nil {
 		return fail(ExitUsage, err)
-	}
-
-	if err := aboutRight(outPath, duration); err != nil {
-		os.Remove(outPath)
-		return fail(ExitWrongFile, err)
 	}
 	return nil
 }

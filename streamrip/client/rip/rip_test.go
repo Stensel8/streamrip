@@ -151,3 +151,40 @@ func TestTheKeyMaterialLivesUnderTheUsersData(t *testing.T) {
 		t.Fatalf("keysDir() = %q, want the named one", got)
 	}
 }
+
+// The envelope the service answers with, for the audio-files extension: a real
+// capture, rebuilt field by field, so a level that shifts cannot pass unnoticed.
+func TestLosslessFiles(t *testing.T) {
+	flac24ID := bytes.Repeat([]byte{0xa8}, 20)
+	flacID := bytes.Repeat([]byte{0x1f}, 20)
+	oggID := bytes.Repeat([]byte{0x4b}, 20)
+
+	entry := func(id []byte, format, bitrate uint64) []byte {
+		one := putFieldBytes(nil, 1, id)
+		one = putFieldInt(one, 2, format)
+		return putFieldInt(putFieldBytes(nil, 1, one), 4, bitrate)
+	}
+	response := putFieldBytes(nil, 1, entry(oggID, 2, 337022))
+	response = append(response, putFieldBytes(nil, 1, entry(flacID, 16, 1107236))...)
+	response = append(response, putFieldBytes(nil, 1, entry(flac24ID, 22, 1813478))...)
+	any := putFieldBytes(nil, 1, []byte("type.googleapis.com/x"))
+	any = putFieldBytes(any, 3, putFieldBytes(nil, 2, response))
+	entity := putFieldInt(nil, 2, 5) // extension_kind
+	entity = putFieldBytes(entity, 3, any)
+	whole, err := parseMsg(putFieldBytes(nil, 2, entity))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := losslessFiles(whole)
+	if len(got) != 3 {
+		t.Fatalf("found %d files, want 3", len(got))
+	}
+	want := []audioFile{{format: 2, fileID: oggID}, {format: 16, fileID: flacID}, {format: 22, fileID: flac24ID}}
+	for i, file := range want {
+		if got[i].format != file.format || !bytes.Equal(got[i].fileID, file.fileID) {
+			t.Fatalf("file %d = format %d id %x, want format %d id %x",
+				i, got[i].format, got[i].fileID, file.format, file.fileID)
+		}
+	}
+}
