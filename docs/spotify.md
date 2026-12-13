@@ -100,8 +100,8 @@ This one takes the same lossless audio from the service itself and finishes
 the FLAC in-house. It works through one small program, and `streamrip verify`
 says when it is not there. streamrip looks in three places, in order:
 
-- `$STREAMRIP_TOOL`, when an install names it (the container does, so the
-  tool sits outside `HOME`, which there is a volume);
+- `$STREAMRIP_TOOL`, when an install names it (a package or a container can
+  put it outside anyone's home that way);
 - `/usr/local/lib/streamrip/streamrip`, for a system-wide install;
 - `~/.local/share/streamrip/streamrip`, where `install.sh` builds it.
 

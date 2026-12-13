@@ -9,6 +9,7 @@ A third Spotify audio backend, the backends named for what they are, and a clean
 
 - feat: a `direct` Spotify backend: Spotify's own lossless audio, taken from the service and finished in-house, by one small tool that `install.sh` builds when it finds Go, and that streamrip otherwise fetches once from the release (about 6.5 MB, checked against its `SHA256SUMS`); nothing else to set up
 - feat: that tool is looked for in `$STREAMRIP_TOOL`, `/usr/local/lib/streamrip/streamrip` and `~/.local/share/streamrip/streamrip`, so a package can put it outside anyone's home; the release ships it as `streamrip-<os>-<arch>`, like everything else here
+- feat: the Nix package builds that tool itself; the image fetches it once, on the first direct track
 - feat: `backend` is now `soloist`, `direct`, or `youtube`; the old `spotify` value means `soloist` and is saved that way
 - docs: the Spotify page follows the new backend names
 - fix: Ctrl+C on `streamrip web` stops the download it interrupts, and closes what that had open: no more aiohttp `ClientSession` traceback as the process ends
