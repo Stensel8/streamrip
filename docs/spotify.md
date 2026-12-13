@@ -121,11 +121,14 @@ The tool takes and finishes each track in one pass, fast; streamrip hands it
 the track and the login, and says its progress.
 
 What it still needs is the audio key: one 744-byte state per file, kept in
-`~/.local/share/streamrip/keys`, which this build can read but not yet work out
-— Spotify's key endpoint refuses the accounts it was asked with. Until that is
-solved, a `direct` track ends at "no audio key for file …" and comes from
-YouTube Music instead. Naming a `SOLOIST_API_KEY` and the `soloist` backend is
-the working lossless path meanwhile. The login is
+`~/.local/share/streamrip/keys`, which this build can read but not yet work out.
+Two routes were measured: the HTTPS `keymaster` answers `code 0, kind 1` for
+these accounts, and the Access Point's `Key` request comes back as command
+`0xad`, which is not the response librespot's protocol describes — so this is a
+gap in our request, not in Spotify's willingness. Until it is closed, a `direct`
+track ends at "no audio key for file …" and comes from YouTube Music instead.
+Naming a `SOLOIST_API_KEY` and the `soloist` backend is the working lossless
+path meanwhile. The login is
 streamrip's too — `streamrip login spotify` also pairs the desktop role the
 lossless endpoints want, and the backend refreshes it itself.
 
