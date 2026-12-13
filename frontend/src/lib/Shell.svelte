@@ -10,6 +10,7 @@
     { href: "/accounts", label: "Accounts", icon: "user" },
     { href: "/library", label: "Library", icon: "library" },
     { href: "/settings", label: "Settings", icon: "sliders" },
+    { href: "/about", label: "About", icon: "info" },
   ];
 </script>
 

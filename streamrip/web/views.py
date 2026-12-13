@@ -26,6 +26,7 @@ from ..sync.errors import CsvError, ProviderError
 from ..sync.export import export_lists
 from ..sync.report import report_csv
 from ..sync.services import LABELS, SERVICES
+from .about import about
 from .common import (
     SOURCE_LABELS,
     chain,
@@ -123,6 +124,7 @@ def _download_sources() -> list[dict]:
 
 @pages.get("/")
 @pages.get("/playlists")
+@pages.get("/about")
 def page() -> Response:
     return spa()
 
@@ -140,6 +142,12 @@ def download_data() -> Response:
 @pages.get("/playlists/api")
 def playlists_data() -> Response:
     return jsonify(services=_connected_services(), sources=_download_sources())
+
+
+@pages.get("/about/api")
+def about_data() -> Response:
+    """This build, and whether a newer release is out; `?fresh=1` asks again."""
+    return jsonify(about(fresh=request.args.get("fresh") == "1"))
 
 
 @pages.get("/health")

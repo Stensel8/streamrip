@@ -2,6 +2,7 @@
   import { route } from "./lib/router.svelte";
   import Shell from "./lib/Shell.svelte";
   import Notice from "./lib/ui/Notice.svelte";
+  import About from "./pages/About.svelte";
   import Accounts from "./pages/Accounts.svelte";
   import ConfigFile from "./pages/ConfigFile.svelte";
   import Download from "./pages/Download.svelte";
@@ -17,6 +18,7 @@
     "/library": Library,
     "/settings": Settings,
     "/settings/file": ConfigFile,
+    "/about": About,
   };
   const receive = $derived(/^\/accounts\/(qobuz|deezer)\/receive$/.test(route.path));
   const Page = $derived(pages[route.path as keyof typeof pages]);

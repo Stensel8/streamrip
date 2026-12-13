@@ -25,6 +25,9 @@ a web page.
   login works, and shows the plan. A login that waits can be dismissed.
 - **Library**: what was downloaded and what failed. Retry the failures, or
   forget them (and what was downloaded, to download it again).
+- **About**: the version you are on, the newest release and whether it is newer
+  (the same check the command line does before it starts), a link to the wheel
+  when there is one, and where the source lives.
 
 The command line does the same in the same sections, see `streamrip --help`.
 Settings stay in `config.toml`, which `streamrip config open` opens.

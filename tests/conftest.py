@@ -75,10 +75,10 @@ def _no_real_update_check(monkeypatch):
     to exist there at the time, polluting unrelated tests' output. Tests
     that specifically exercise the update check override this themselves.
     """
-    monkeypatch.setattr(
-        "streamrip.rip.cli.latest_streamrip_version",
-        AsyncMock(return_value=(__version__, None, False, "github.com", None)),
-    )
+    answer = AsyncMock(return_value=(__version__, None, False, "github.com", None))
+    monkeypatch.setattr("streamrip.rip.cli.latest_streamrip_version", answer)
+    # The web's About page runs the same check, for the same reasons.
+    monkeypatch.setattr("streamrip.web.about.latest_streamrip_version", answer)
 
 
 @pytest.fixture(autouse=True)

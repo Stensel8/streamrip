@@ -25,6 +25,21 @@ export async function api<T>(url: string, init: RequestInit = {}): Promise<T> {
 export const post = <T = { message: string }>(url: string, body: unknown = {}) =>
   api<T>(url, { method: "POST", body: body instanceof FormData ? body : JSON.stringify(body) });
 
+/** What the About page shows: this build, and the newest release. */
+export interface About {
+  name: string;
+  version: string;
+  latest: string;
+  release: string;
+  repo: string;
+  /** `current`, `behind`, `ahead`, or `unknown` when the check failed. */
+  status: "current" | "behind" | "ahead" | "unknown";
+  /** The release's wheel, when the check found one to install. */
+  wheel: string;
+  is_release: boolean;
+  error: string;
+}
+
 // --- what the pages are told ---------------------------------------------------------
 
 export interface Source {

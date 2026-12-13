@@ -9,6 +9,8 @@
     search: ["M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z", "m20 20-3.5-3.5"],
     chevron: ["m6 9 6 6 6-6"],
     edit: ["M4 20h4L19 9l-4-4L4 16z", "m13 7 4 4"],
+    info: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M12 11v6", "M12 8h.01"],
+    external: ["M14 4h6v6", "M20 4 10 14", "M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"],
   } as const;
 
   export type IconName = keyof typeof icons;

@@ -1128,3 +1128,50 @@ def test_stopping_without_a_download_is_harmless(services):
     coro = asyncio.sleep(0)
     with pytest.raises(asyncio.CancelledError):
         runner.call(coro)  # no loop is started again after it
+
+
+# --- about ---------------------------------------------------------------------
+
+
+def test_about_page_is_a_page(client):
+    """A reload of /about gets the app, not a 404."""
+    answer = client.get("/about")
+    assert answer.status_code == 200
+    assert b'<div id="app">' in answer.data
+
+
+def test_about_page_reports_the_version(client):
+    """The About page's answer: this build, and where it comes from."""
+    answer = client.get("/about/api").get_json()
+    assert answer["name"] == "streamrip"
+    assert answer["version"] == __version__
+    assert answer["repo"].endswith("/Stensel8/streamrip")
+    assert answer["status"] in {"current", "behind", "ahead", "unknown"}
+
+
+def test_about_page_follows_the_release_check(client, monkeypatch):
+    """A newer release, a matching one, and a failed check each say so."""
+    from streamrip.web import about as about_module
+
+    async def newer(verify_ssl: bool = True):
+        return "99.0.0", "notes", True, "github.com", "https://x/y.whl"
+
+    monkeypatch.setattr(about_module, "latest_streamrip_version", newer)
+    answer = about_module.about(fresh=True)
+    assert answer["status"] == "behind"
+    assert answer["latest"] == "99.0.0"
+    assert answer["release"].endswith("/releases/tag/v99.0.0")
+
+    async def same(verify_ssl: bool = True):
+        return __version__, None, True, "opencommit.eu", None
+
+    monkeypatch.setattr(about_module, "latest_streamrip_version", same)
+    assert about_module.about(fresh=True)["status"] == "current"
+
+    async def broken(verify_ssl: bool = True):
+        raise RuntimeError("no network")
+
+    monkeypatch.setattr(about_module, "latest_streamrip_version", broken)
+    failed = about_module.about(fresh=True)
+    assert failed["status"] == "unknown"
+    assert "no network" in failed["error"]

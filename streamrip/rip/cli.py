@@ -27,6 +27,15 @@ lazy from tomlkit.exceptions import ParseError
 
 from .. import __version__
 from ..config import DEFAULT_CONFIG_PATH, PACES
+
+# Where this build comes from, and the update check the web's About page shares.
+from ..utils.version import (
+    GITHUB_HOST,
+    OPENCOMMIT_HOST,
+    REPOSITORY,
+    is_newer_version,
+    latest_streamrip_version,
+)
 from .accounts_cli import accounts, login, logout, verify
 from .options import SOURCES, finish, previewable, sources_callback
 from .playlist_cli import playlist
@@ -34,7 +43,6 @@ from .stopping import terminate
 
 # Only the commands that run need these: --help and --version do not.
 lazy from .. import db
-lazy from ..client import new_session
 lazy from ..config import Config, expand_home, reset_file, set_user_defaults
 lazy from ..console import console, err_console, plural
 lazy from ..exceptions import (
@@ -54,11 +62,6 @@ lazy from .repair import repair_downloads
 logger = logging.getLogger("streamrip")
 
 
-# Where this build of streamrip comes from, for update checks and advice.
-REPOSITORY = "Stensel8/streamrip"
-DEFAULT_BRANCH = "dev"
-GITHUB_HOST = "github.com"
-OPENCOMMIT_HOST = "opencommit.eu"
 GIT_DOWNLOADS = "https://git-scm.com/downloads"
 
 
@@ -1035,127 +1038,11 @@ async def by_id(ctx, source, media_type, item_id, preview):
         await finish(main, preview)
 
 
-def _version_tuple(version: str) -> tuple[int, ...]:
-    """Numeric version for comparisons: "2.10.0" > "2.9.1", "v2.3" == "2.3"."""
-    return tuple(int(n) for n in re.findall(r"\d+", version.partition("+")[0])[:3])
-
-
-# A version as it may go into the command the notice asks the user to run. A tag
-# is whatever a release was called, and "9.9;curl x|sh" is a legal one.
-_PLAIN_VERSION = re.compile(r"[vV]?\d[0-9A-Za-z.\-]*")
 # The wheel of one of this repository's releases, on a host the check asks.
 _RELEASE_WHEEL = re.compile(
     rf"https://(?:{re.escape(GITHUB_HOST)}|{re.escape(OPENCOMMIT_HOST)})/"
     rf"{re.escape(REPOSITORY)}/releases/download/[\w.+-]+/[\w.+-]+\.whl"
 )
-
-
-def is_newer_version(latest: str | None, current: str = __version__) -> bool:
-    if not latest or not _PLAIN_VERSION.fullmatch(latest):
-        return False
-    return _version_tuple(latest) > _version_tuple(current)
-
-
-# host, its releases API, and its raw-file URL for a path on DEFAULT_BRANCH.
-_UPDATE_SOURCES = (
-    (
-        GITHUB_HOST,
-        f"https://api.github.com/repos/{REPOSITORY}/releases/latest",
-        lambda path: f"https://raw.githubusercontent.com/{REPOSITORY}/HEAD/{path}",
-    ),
-    (
-        OPENCOMMIT_HOST,
-        f"https://opencommit.eu/api/v1/repos/{REPOSITORY}/releases/latest",
-        lambda path: (
-            f"https://opencommit.eu/{REPOSITORY}/raw/branch/{DEFAULT_BRANCH}/{path}"
-        ),
-    ),
-)
-
-
-async def _latest_release(s, url: str) -> tuple[str, str | None, str | None] | None:
-    """(tag, notes, wheel asset url) from a releases/latest endpoint.
-
-    GitHub's and a Forgejo/Gitea mirror's (opencommit.eu) are shaped the
-    same way. None where the endpoint didn't answer or has no releases.
-    """
-    async with s.get(url, headers={"Accept": "application/vnd.github+json"}) as resp:
-        if resp.status != 200:
-            return None
-        release = await resp.json(content_type=None)
-    tag = str(release.get("tag_name") or "").lstrip("vV")
-    if not tag:
-        return None
-    wheel_url = next(
-        (
-            a.get("browser_download_url")
-            for a in release.get("assets", [])
-            if str(a.get("name", "")).endswith(".whl")
-        ),
-        None,
-    )
-    return tag, release.get("body"), wheel_url
-
-
-async def _default_branch_version(s, url: str) -> str | None:
-    """The version in pyproject.toml on the default branch, or None."""
-    async with s.get(url) as resp:
-        if resp.status != 200:
-            return None
-        match = re.search(r'^version\s*=\s*"([^"]+)"', await resp.text(), re.MULTILINE)
-        return match.group(1) if match else None
-
-
-# Seconds the update check may take in all, whatever the network does.
-UPDATE_CHECK_TIMEOUT = 10
-
-
-async def latest_streamrip_version(
-    verify_ssl: bool = True,
-) -> tuple[str, str | None, bool, str, str | None]:
-    """Get the latest version of this fork, its notes, and where to get it.
-
-    Tries GitHub first, then the opencommit.eu mirror -- kept for exactly
-    the case GitHub itself is unreachable, which has happened to other
-    projects before. Whichever one answers is also where the upgrade
-    command installs from: suggesting a GitHub command when GitHub didn't
-    even answer would just fail again. Within a host, a release's wheel
-    beats the version in pyproject.toml on the default branch, used when the
-    repository has no releases yet. Network problems are never fatal: the
-    check is simply skipped (upstream PR #995). Returns (version, release
-    notes, is a release, host, wheel url).
-    """
-    try:
-        # One limit over every request: on a network that drops packets each
-        # would wait out its own timeout, before the command even starts.
-        timeout = aiohttp.ClientTimeout(total=UPDATE_CHECK_TIMEOUT / 2)
-        async with (
-            asyncio.timeout(UPDATE_CHECK_TIMEOUT),
-            new_session(verify_ssl=verify_ssl, timeout=timeout) as s,
-        ):
-            for host, releases_url, _raw_url in _UPDATE_SOURCES:
-                try:
-                    found = await _latest_release(s, releases_url)
-                except Exception as e:
-                    logger.debug("Could not reach %s: %s", host, e)
-                    continue
-                if found:
-                    tag, notes, wheel_url = found
-                    return tag, notes, True, host, wheel_url
-
-            for host, _releases_url, raw_url in _UPDATE_SOURCES:
-                try:
-                    version = await _default_branch_version(
-                        s, raw_url("pyproject.toml")
-                    )
-                except Exception as e:
-                    logger.debug("Could not reach %s: %s", host, e)
-                    continue
-                if version:
-                    return version, None, False, host, None
-    except Exception as e:
-        logger.debug("Could not check for updates: %s", e)
-    return __version__, None, False, GITHUB_HOST, None
 
 
 rip.add_command(playlist)

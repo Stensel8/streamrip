@@ -363,7 +363,9 @@ async def test_sessions_follow_verify_ssl(verify_ssl):
 
 
 async def test_update_check_is_never_fatal():
-    with patch("streamrip.rip.cli.new_session", side_effect=RuntimeError("offline")):
+    with patch(
+        "streamrip.utils.version.new_session", side_effect=RuntimeError("offline")
+    ):
         _, notes, _, _, _ = await latest_streamrip_version(verify_ssl=False)
     assert notes is None
 
