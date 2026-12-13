@@ -23,16 +23,15 @@ lazy from collections.abc import Callable
 
 from streamrip.exceptions import NonStreamableError
 
+from . import riptool
 lazy from ..rip.spotify_login import desktop_token
 lazy from .downloadable import flac_estimate
 
-# The tool the installer builds, next to the programs it fetches.
-RIP_TOOL = Path.home() / ".local" / "share" / "streamrip" / "rip" / "rip"
-
 
 def tool_ready() -> bool:
-    """Whether the tool the installer builds is there."""
-    return RIP_TOOL.is_file()
+    """Whether the tool is on this machine, in any place it may be: built by
+    the installer, put there by a package, or fetched once by `riptool`."""
+    return riptool.path() is not None
 
 
 class DirectBackend:
@@ -100,12 +99,15 @@ class DirectBackend:
     ) -> None:
         """Run the tool on the track: it says its progress on the way, and
         one clear line when it refuses."""
+        tool = riptool.ensure()
+        if tool is None:
+            raise self._refuse(track_id, "the tool is not on this machine")
         env = {
             **os.environ,
             "STREAMRIP_SPOTIFY_TOKEN": desktop_token(self.config, self._save),
         }
         process = subprocess.Popen(
-            [str(RIP_TOOL), track_id, str(duration_s), str(out_path)],
+            [str(tool), track_id, str(duration_s), str(out_path)],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
             env=env,

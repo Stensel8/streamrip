@@ -97,16 +97,25 @@ There is nothing else to install.
 ### The `direct` backend
 
 This one takes the same lossless audio from the service itself and finishes
-the FLAC in-house. One thing makes it work, and `streamrip verify` says if it
-is missing: the tool the installer builds when it finds Go
-(`~/.local/share/streamrip/rip/rip`). Without it — no Go at the install, or the
-build failed — the backend is off and the audio is YouTube Music's.
+the FLAC in-house. It works through one small program, and `streamrip verify`
+says when it is not there. streamrip looks in three places, in order:
 
-Build it by hand with `go build -o <somewhere>/rip ./cmd/rip` in
-`streamrip/client/rip`; the rest of that directory is the library it uses, and
-`./...` builds both. A wheel or an sdist carries the Python only, so `pip
-install streamrip` needs no Go at all and takes the YouTube path for Spotify's
-audio; the FLAC path comes with a clone and `./install.sh`.
+- `$STREAMRIP_RIP_TOOL`, when an install names it (a package can put it
+  outside anyone's home that way);
+- `/usr/local/lib/streamrip/rip/rip`, for a system-wide install;
+- `~/.local/share/streamrip/rip/rip`, where `install.sh` builds it.
+
+`install.sh` builds it from `streamrip/client/rip` when `go` is on PATH. When
+it is not, nothing is lost: the first direct track fetches this release's
+build for your platform once (about 6.5 MB), checks it against the `SHA256SUMS`
+published with that release, and keeps it at the third path. Nothing is fetched
+when the program is already there, and no Go is needed either way — a wheel and
+an sdist carry the Python only.
+
+To build it yourself, for a machine that fetches nothing: `go build -o
+<somewhere>/rip ./cmd/rip` in `streamrip/client/rip`, and point
+`$STREAMRIP_RIP_TOOL` at it. The rest of that directory is the library it uses;
+`./...` builds both.
 
 The tool takes and finishes each track in one pass, fast; streamrip hands it
 the track and the login, and says its progress. What the tool works out for a

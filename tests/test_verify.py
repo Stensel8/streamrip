@@ -232,7 +232,7 @@ async def test_direct_without_its_tool_says_the_installer_builds_it(
     monkeypatch.setattr(verify_module, "tool_ready", lambda: False)
     (found,) = await verify_module.verify(config, ("spotify",))
     assert found.state == "ok"
-    assert "not built" in found.hint
+    assert "not here yet" in found.hint
     assert "install.sh" in found.hint
     assert found.formats == "AAC or MP3 (from YouTube Music)"
 

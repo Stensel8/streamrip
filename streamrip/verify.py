@@ -71,9 +71,9 @@ def _spotify_hint(config: Config) -> str:
     c = config.session.spotify
     if c.backend == "direct" and not tool_ready():
         return (
-            "the direct backend is on, but its tool is not built: install.sh "
-            "builds it when it finds Go; without it the audio is YouTube "
-            "Music's"
+            "the direct backend is on, but its tool is not here yet: the first "
+            "track fetches it once (install.sh builds it instead when it finds "
+            "Go)"
         )
     if c.backend == "soloist" and c.soloist_api_key and not SoloistBackend(c).paired():
         return "the Soloist pairing is gone: streamrip login spotify pairs it again"

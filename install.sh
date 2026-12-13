@@ -48,18 +48,19 @@ else
 fi
 # QuickJS-ng, which yt-dlp reads YouTube with: fetched now, not at the first download.
 echo "QuickJS-ng: $("$venv_path/bin/python" -c 'from streamrip.client.quickjs import quickjs; print(quickjs() or "could not be fetched")')"
-# The direct backend's tool: built now, when Go is around. Without it the
-# direct backend is off and Spotify's audio comes from YouTube Music.
+# The direct backend's tool: built now, when Go is around, so nothing has to
+# be fetched later. Without it streamrip fetches this release's build on the
+# first direct track.
 tool_dir="$HOME/.local/share/streamrip/rip"
 if command -v go >/dev/null 2>&1; then
     mkdir -p "$tool_dir"
     if (cd "$script_dir/streamrip/client/rip" && go build -trimpath -ldflags="-s -w" -o "$tool_dir/rip" ./cmd/rip); then
         echo "Rip tool: $tool_dir/rip"
     else
-        echo "Rip tool: the build failed -- the direct backend is off until it builds"
+        echo "Rip tool: the build failed -- the first direct track fetches it then"
     fi
 else
-    echo "Rip tool: not built (no Go found) -- the direct backend is off without it"
+    echo "Rip tool: not built (no Go found) -- the first direct track fetches it then"
 fi
 echo
 # A script run via `bash` or `curl | bash` executes in a child process, so it

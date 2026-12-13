@@ -19,6 +19,22 @@ jobs:
         with:
           enable-cache: false  # a release builds from nothing a cache could alter
       - run: uv build
+      # The direct backend's tool, for every platform it runs on: one static
+      # binary each, no cgo, and the sums the fetch checks them against. Go is
+      # on the runner; `go 1.27` in go.mod fetches that toolchain itself.
+      - name: Build the rip tool
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          for target in linux/amd64 linux/arm64 darwin/arm64 darwin/amd64 windows/amd64; do
+            goos="${target%/*}" goarch="${target#*/}"
+            name="rip-${goos}-${goarch}"
+            [ "$goos" = windows ] && name="$name.exe"
+            (cd streamrip/client/rip && CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" \
+              go build -trimpath -ldflags="-s -w" -o "$PWD/../../../dist/$name" ./cmd/rip)
+          done
+          (cd dist && sha256sum rip-* > SHA256SUMS && cat SHA256SUMS)
+
       - name: Attach to the release
         shell: bash
         env:

@@ -15,7 +15,6 @@ from pathlib import Path
 
 import pytest
 
-from streamrip.client import direct as direct_module
 from streamrip.client.direct import DirectBackend
 from streamrip.config import Config
 from streamrip.exceptions import NonStreamableError
@@ -61,6 +60,13 @@ RUNS = (
 )
 
 
+def _installed(monkeypatch, tool: Path) -> Path:
+    """Point the backend at `tool` the way the container and the Nix package
+    do, through the override that names it: the one place it then asks."""
+    monkeypatch.setenv("STREAMRIP_RIP_TOOL", str(tool))
+    return tool
+
+
 @pytest.fixture
 def direct(tmp_path, monkeypatch):
     """A config with a desktop login in place, the backend, and the stand-in
@@ -71,7 +77,7 @@ def direct(tmp_path, monkeypatch):
     spotify.desktop_token_expiry = str(int(time.time()) + 3600)
     backend = DirectBackend(spotify, FakeToken())
     log = tmp_path / "ran.json"
-    monkeypatch.setattr(direct_module, "RIP_TOOL", _tool(tmp_path / "rip", log, RUNS))
+    _installed(monkeypatch, _tool(tmp_path / "rip", log, RUNS))
     return config, backend, log
 
 
@@ -80,11 +86,11 @@ def direct(tmp_path, monkeypatch):
 
 def test_the_backend_is_on_when_the_tool_is_there(direct, tmp_path, monkeypatch):
     _config, backend, _ = direct
-    monkeypatch.setattr(direct_module, "RIP_TOOL", tmp_path / "not-built")
+    _installed(monkeypatch, tmp_path / "not-built")
     assert backend.supported is False
     tool = tmp_path / "built"
     tool.write_text("")
-    monkeypatch.setattr(direct_module, "RIP_TOOL", tool)
+    _installed(monkeypatch, tool)
     assert backend.supported is True
 
 
@@ -129,9 +135,8 @@ def test_a_track_the_tool_refuses_is_refused_once(direct, tmp_path, monkeypatch)
     """The tool's own words come back as the refusal, the half-written file
     leaves with them, and the track is not asked again."""
     _config, backend, log = direct
-    monkeypatch.setattr(
-        direct_module,
-        "RIP_TOOL",
+    _installed(
+        monkeypatch,
         _tool(
             tmp_path / "rip",
             log,
@@ -153,9 +158,7 @@ def test_a_tool_that_says_nothing_is_reported_by_its_exit_code(
     direct, tmp_path, monkeypatch
 ):
     _config, backend, log = direct
-    monkeypatch.setattr(
-        direct_module, "RIP_TOOL", _tool(tmp_path / "rip", log, "sys.exit(7)\n")
-    )
+    _installed(monkeypatch, _tool(tmp_path / "rip", log, "sys.exit(7)\n"))
     with pytest.raises(NonStreamableError, match="exited with 7"):
         backend.capture(URI, 0.25, tmp_path / "t.flac", lambda n: None)
 
@@ -167,9 +170,8 @@ def test_a_stopped_run_leaves_no_file_and_refuses_nothing(
     direct, tmp_path, monkeypatch
 ):
     _config, backend, log = direct
-    monkeypatch.setattr(
-        direct_module,
-        "RIP_TOOL",
+    _installed(
+        monkeypatch,
         _tool(
             tmp_path / "rip",
             log,
@@ -196,9 +198,8 @@ def test_a_track_the_tool_does_not_finish_in_time_is_refused(
         FakeToken(),
         deadline_for=lambda duration_s: time.monotonic() + 0.05,
     )
-    monkeypatch.setattr(
-        direct_module,
-        "RIP_TOOL",
+    _installed(
+        monkeypatch,
         _tool(
             tmp_path / "rip",
             log,
