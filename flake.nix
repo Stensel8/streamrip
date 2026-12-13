@@ -64,6 +64,8 @@
       # The direct Spotify backend's tool: the Go in the tree, with no
       # dependencies of its own. Built here, so the package fetches nothing at
       # run time; the wrapper names it, which is also how the container does.
+      # It builds with nixpkgs' Go, which cannot fetch another toolchain in the
+      # sandbox; the image and the release pin the patch they build with.
       rip = pkgs.buildGoModule {
         pname = "streamrip-rip";
         inherit version;

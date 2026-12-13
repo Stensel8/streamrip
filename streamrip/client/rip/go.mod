@@ -1,3 +1,3 @@
 module rip
 
-go 1.27.5
+go 1.27

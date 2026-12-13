@@ -91,13 +91,15 @@ COPY README.md LICENSE ./
 COPY streamrip ./streamrip
 # The direct Spotify backend's tool, built from the same source in this stage,
 # so the image never fetches a binary: Debian's Go downloads the 1.27 that
-# go.mod names, and the result is one static file with no runtime needs.
+# go.mod names (this host's may be older), and the result is one static file
+# with no runtime needs. Pinned to a patch with no known stdlib holes: OSV
+# counted 21 against go1.27.0.
 RUN set -eux; \
     apt-get update -qq && apt-get install -y -qq --no-install-recommends \
         golang-go ca-certificates; \
     mkdir -p /usr/local/lib/streamrip/rip; \
     cd streamrip/client/rip; \
-    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
+    GOTOOLCHAIN=go1.27.5 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
         -o /usr/local/lib/streamrip/rip/rip ./cmd/rip; \
     rm -rf /var/lib/apt/lists/* /root/go /root/.cache/go-build
 # Reinstalled every time: uv would take streamrip's wheel from the cache as

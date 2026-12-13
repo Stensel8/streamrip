@@ -61,6 +61,11 @@ jobs:
       - uses: https://opencommit.eu/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The opencommit runner has no Go of its own: this brings the patch the
+      # image and the release are built with.
+      - uses: https://opencommit.eu/actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: "1.27.5"
       # gofmt says nothing itself: a file it would change is the failure.
       - run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
       - run: go vet ./...
