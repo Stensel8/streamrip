@@ -7,9 +7,6 @@ upstream issues and pull requests.
 
 A third Spotify audio backend, the backends named for what they are, and a clean stop of the web server.
 
-This was 2.8.5 until GitHub refused that tag: the release of it was deleted while its immutable-release
-record stayed behind, so the name is spent. Same content, one number up.
-
 - feat: a `direct` Spotify backend: Spotify's own lossless audio, taken from the service and finished in-house, by one small tool that `install.sh` builds when it finds Go, and that streamrip otherwise fetches once from the release (about 6.5 MB, checked against its `SHA256SUMS`); nothing else to set up
 - feat: that tool is looked for in `$STREAMRIP_RIP_TOOL`, `/usr/local/lib/streamrip/rip/rip` and `~/.local/share/streamrip/rip/rip`, so a package can put it outside anyone's home
 - feat: `backend` is now `soloist`, `direct`, or `youtube`; the old `spotify` value means `soloist` and is saved that way
