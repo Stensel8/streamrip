@@ -63,7 +63,7 @@ Upstream = "https://github.com/nathom/streamrip"
 
 [dependency-groups]
 dev = [
-  "ruff==0.17.7",
+  "ruff==0.17.8",
   "pytest==9.2.0",
   "pytest-mock==3.17.0",
   "pytest-asyncio==1.5.0",
@@ -84,7 +84,7 @@ markers = [
 ]
 
 [build-system]
-requires = ["uv_build>=0.13.5,<0.14"]
+requires = ["uv_build>=0.14,<0.15"]
 build-backend = "uv_build"
 
 [tool.uv]
