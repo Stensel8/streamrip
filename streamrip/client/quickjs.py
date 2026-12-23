@@ -29,27 +29,27 @@ FILES = frozendict(
     {
         ("linux", "x86_64"): (
             "qjs-linux-x86_64",
-            "v0.18.0@sha256:85ded23b9fabe8c1644fc40a8d2bbdd71157affcbd807359c618cc717ee24d7d",
+            "v0.19.0@sha256:a3ccc5e977de30b9441a9100fa07479f2e307330d9df6cd62dec0ea7e14393cb",
         ),
         ("linux", "aarch64"): (
             "qjs-linux-aarch64",
-            "v0.18.0@sha256:2c005c7171424a598d31c53c8dc4a0ae2e4958eb6fbb37908c885a307c78187c",
+            "v0.19.0@sha256:c2169b136a273bd2663285eced4f6a192ed2d1786bc29e3e24b723dbd4ddbf12",
         ),
         ("linux", "armv7l"): (
             "qjs-linux-armv7",
-            "v0.18.0@sha256:4bbc426083b4a31f35cbb9471ce6138a8d8db8efdfce15b596597ad60ddd79ac",
+            "v0.19.0@sha256:92ca8bf59fdead7818d549fbe239b79270bd243c60ca662a089cb2e4a32165a0",
         ),
         ("darwin", "arm64"): (
             "qjs-darwin-arm64",
-            "v0.18.0@sha256:91fe89916d3b0a6c01c4dc8382a99c3c1fd91ecfc214aa81ca051902bcce590d",
+            "v0.19.0@sha256:7d5cb645b74e3c3f69b5b3b1c0467851d8d6e597c6edff12f60492a5af09e662",
         ),
         ("darwin", "x86_64"): (
             "qjs-darwin-x86_64",
-            "v0.18.0@sha256:fa2c5dc78095daff566b32fab995ced12927875253b84216b91b834af2ef2b74",
+            "v0.19.0@sha256:e1238931b00aa6957cd47d87708d01004c316be42e35bc973e54b519f75ea0a1",
         ),
         ("win32", "AMD64"): (
             "qjs-windows-x86_64.exe",
-            "v0.18.0@sha256:ff03398d74ea6e6bd3a8e58058f7003225abcac229d7d57775b7aaae812a49c7",
+            "v0.19.0@sha256:b1315b129faab4fd7fa466946289f33446917476e86cbb5ad523124318e6628c",
         ),
     }
 )
