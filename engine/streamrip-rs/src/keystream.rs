@@ -88,6 +88,24 @@ impl Keystream {
     pub fn bytes(&mut self, n: usize) -> Vec<u8> {
         (0..n).map(|_| self.byte()).collect()
     }
+
+    /// XORs `buf` in place, a block at a time: the audio path never holds the
+    /// keystream itself, only the bytes it is working on.
+    pub fn xor(&mut self, buf: &mut [u8]) {
+        let mut at = 0;
+        while at < buf.len() {
+            if self.pos == 16 {
+                self.buf = self.next_block();
+                self.pos = 0;
+            }
+            let take = (16 - self.pos).min(buf.len() - at);
+            for (i, byte) in buf[at..at + take].iter_mut().enumerate() {
+                *byte ^= self.buf[self.pos + i];
+            }
+            self.pos += take;
+            at += take;
+        }
+    }
 }
 
 /// Hands out the stream a 744-byte state produces, with no file in the way: the
@@ -96,6 +114,13 @@ pub fn bytes_from_state(state: &[u8], n: usize) -> Result<Vec<u8>> {
     let chain = chain_of(state, DCHAIN)?;
     let mut ks = Keystream::new(state, &chain)?;
     Ok(ks.bytes(n))
+}
+
+/// XORs `buf` with the keystream a state produces, in place.
+pub fn xor_state(state: &[u8], buf: &mut [u8]) -> Result<()> {
+    let chain = chain_of(state, DCHAIN)?;
+    Keystream::new(state, &chain)?.xor(buf);
+    Ok(())
 }
 
 /// Asks many candidate states for their first block, which is what a memory
@@ -147,5 +172,27 @@ mod tests {
         assert!(Keystream::new(&[0u8; 10], &[0u8; 4]).is_err());
         assert!(Keystream::new(&[0u8; STATE_LEN], &[]).is_err());
         assert!(Keystream::new(&[0u8; STATE_LEN], &[0u8; 4]).is_ok());
+    }
+
+    /// The audio path XORs in place; that has to be the same bytes as the
+    /// keystream a caller would have asked for, also when a buffer ends
+    /// mid-block.
+    #[test]
+    fn xoring_in_place_is_the_keystream_it_says() {
+        let key = crate::hex_decode("8dc6b471f6cebead2c69463e61415cedf9e6787190d72298")
+            .expect("the measured key24 is hex");
+        let state = crate::state::expand_key24(&key).expect("the derivation program");
+        for n in [1usize, 15, 16, 17, 64, 1000] {
+            let want = bytes_from_state(&state, n).expect("keystream");
+            let mut buf = vec![0u8; n];
+            xor_state(&state, &mut buf).expect("keystream");
+            assert_eq!(buf, want, "the same {n} bytes");
+        }
+        let mut ones = vec![0xFFu8; 40];
+        let stream = bytes_from_state(&state, 40).expect("keystream");
+        xor_state(&state, &mut ones).expect("keystream");
+        xor_state(&state, &mut ones).expect("keystream");
+        assert_eq!(ones, vec![0xFFu8; 40], "XOR twice is where it started");
+        assert_eq!(stream.len(), 40);
     }
 }

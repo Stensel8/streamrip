@@ -345,37 +345,90 @@ pub fn download(url: &str, dest: &Path) -> Result<u64> {
     if let Some(dir) = dest.parent() {
         std::fs::create_dir_all(dir).map_err(|e| Error::new(format!("{}: {e}", dir.display())))?;
     }
-    let dest_s = dest.to_string_lossy().to_string();
-    let out = Command::new("curl")
-        .args([
-            "-sS",
-            "--max-time",
-            "600",
-            "--connect-timeout",
-            "10",
-            "-A",
-            UA,
-            "-o",
-            &dest_s,
-            "-w",
-            "%{http_code}",
-            url,
-        ])
-        .output()
-        .map_err(|e| Error::new(format!("cannot start curl: {e}")))?;
-    let status: u16 = String::from_utf8_lossy(&out.stdout)
-        .trim()
-        .parse()
-        .unwrap_or(0);
-    let len = std::fs::metadata(dest).map(|m| m.len()).unwrap_or(0);
-    if !(200..=299).contains(&status) || len == 0 {
-        let _ = std::fs::remove_file(dest);
-        return Err(Error::new(format!(
-            "CDN answered HTTP {status} ({len} B): {}",
-            &url[..url.len().min(80)]
-        )));
+    let part = part_of(dest);
+    let mut last = String::from("the CDN was not asked");
+    for attempt in 1..=DOWNLOAD_TRIES {
+        let have = size_of(&part);
+        let out = curl_to(url, &part, have > 0)
+            .map_err(|e| Error::new(format!("cannot start curl: {e}")))?;
+        let status: u16 = String::from_utf8_lossy(&out.stdout)
+            .trim()
+            .parse()
+            .unwrap_or(0);
+        let len = size_of(&part);
+        if out.status.success() && (200..=299).contains(&status) && len > 0 {
+            std::fs::rename(&part, dest)
+                .map_err(|e| Error::new(format!("{}: {e}", dest.display())))?;
+            return Ok(len);
+        }
+        // A server that will not continue a file (416, or a full answer to a
+        // range request) gets one clean run instead of a stuck half file.
+        if have > 0 && (status == 416 || status == 200) {
+            let _ = std::fs::remove_file(&part);
+            last = format!("it would not continue the file (HTTP {status})");
+            continue;
+        }
+        match crate::policy::classify(status, len as usize) {
+            crate::policy::Outcome::Ok => {
+                // curl's exit says the body stopped early: keep the bytes and ask
+                // for the rest.
+                last = format!("the body stopped after {len} B");
+            }
+            crate::policy::Outcome::Transient | crate::policy::Outcome::Quota { .. } => {
+                last = format!("HTTP {status}");
+            }
+            _ => {
+                let _ = std::fs::remove_file(&part);
+                return Err(Error::new(format!(
+                    "CDN answered HTTP {status} ({len} B): {}",
+                    &url[..url.len().min(80)]
+                )));
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500 * attempt as u64));
     }
-    Ok(len)
+    Err(Error::new(format!(
+        "CDN did not finish the file after {DOWNLOAD_TRIES} tries ({last}): {}",
+        &url[..url.len().min(80)]
+    )))
+}
+
+/// How many times one CDN URL is asked before the caller tries the next one.
+const DOWNLOAD_TRIES: u32 = 3;
+
+/// Where an unfinished download waits: beside the file it will become, so the
+/// next try (and the next host) continues instead of starting over.
+fn part_of(dest: &Path) -> PathBuf {
+    let mut name = dest.as_os_str().to_owned();
+    name.push(".part");
+    PathBuf::from(name)
+}
+
+fn size_of(path: &Path) -> u64 {
+    std::fs::metadata(path).map(|m| m.len()).unwrap_or(0)
+}
+
+/// One `curl` to `url`, continuing `part` when it already has bytes.
+fn curl_to(url: &str, part: &Path, resume: bool) -> std::io::Result<std::process::Output> {
+    let mut cmd = Command::new("curl");
+    cmd.args([
+        "-sS",
+        "--max-time",
+        "600",
+        "--connect-timeout",
+        "10",
+        "-A",
+        UA,
+    ]);
+    if resume {
+        cmd.args(["-C", "-"]);
+    }
+    cmd.arg("-o")
+        .arg(part)
+        .arg("-w")
+        .arg("%{http_code}")
+        .arg(url)
+        .output()
 }
 
 /// The whole chain for one file id whose state is already stored: resolve ->
@@ -400,22 +453,22 @@ pub fn fetch_as(fid: &str, format: u64, dir: &Path) -> Result<(PathBuf, u64)> {
     if let Some(e) = refused {
         return Err(e);
     }
-    let raw = std::fs::read(&enc).map_err(|e| Error::new(format!("{}: {e}", enc.display())))?;
-    let ks = crate::keystream::bytes_from_state(&state, raw.len())?;
-    let plain: Vec<u8> = raw.iter().zip(ks.iter()).map(|(a, b)| a ^ b).collect();
+    let mut raw = std::fs::read(&enc).map_err(|e| Error::new(format!("{}: {e}", enc.display())))?;
+    // In place: the file is the ciphertext, so one buffer is enough for the
+    // whole path instead of a copy beside it.
+    crate::keystream::xor_state(&state, &mut raw)?;
     // The CDN object is the ciphertext: the magic only appears after the
     // keystream. No magic here means the state does not belong to this fid —
     // that is a different verdict from a refused request, so say so.
-    if plain.len() < 4 || &plain[..4] != b"fLaC" {
+    if raw.len() < 4 || &raw[..4] != b"fLaC" {
         return Err(Error::new(format!(
             "{fid}: not a FLAC after decryption ({} B): the state does not belong to this fid",
-            plain.len()
+            raw.len()
         )));
     }
-    let end = crate::flac::stream_end(&plain)?.min(plain.len());
+    let end = crate::flac::stream_end(&raw)?.min(raw.len());
     let out = dir.join(format!("{fid}.flac"));
-    std::fs::write(&out, &plain[..end])
-        .map_err(|e| Error::new(format!("{}: {e}", out.display())))?;
+    std::fs::write(&out, &raw[..end]).map_err(|e| Error::new(format!("{}: {e}", out.display())))?;
     Ok((out, end as u64))
 }
 
