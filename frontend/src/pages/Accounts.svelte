@@ -74,8 +74,8 @@
 </script>
 
 {#snippet card(id: string, body: Snippet, menu?: Snippet, badge?: Snippet)}
-  {@const a = data!.accounts[id]}
-  {@const plan = plans[id] ?? {}}
+  {const a = $derived(data!.accounts[id])}
+  {const plan = $derived(plans[id] ?? {})}
   <section class="card flex flex-col gap-4">
     <div class="flex items-start justify-between gap-3">
       <div class="min-w-0">
@@ -146,7 +146,7 @@
 <JobCard {slot} />
 
 {#if data}
-  {@const a = data.accounts}
+  {const a = $derived(data.accounts)}
   <h2 class="mb-3 text-xs font-semibold tracking-wider text-muted uppercase">Download from</h2>
   <div class="mb-10 grid gap-6 md:grid-cols-2">
     {#snippet qobuz()}
@@ -272,7 +272,7 @@
     {@render card("spotify", spotify, spotifyMenu)}
 
     {#snippet soloist()}
-      {@const s = data!.soloist}
+      {const s = $derived(data!.soloist)}
       <p class="text-sm text-muted">
         Spotify's own audio, at the account's quality. Without it, the audio is a YouTube Music match. It needs Linux,
         Premium and a Soloist API key from the <a
@@ -321,7 +321,7 @@
       {/if}
     {/snippet}
     {#snippet soloistBadge()}
-      {@const s = data!.soloist}
+      {const s = $derived(data!.soloist)}
       {#if s.key && s.paired}<Badge tone="ok" text="Paired" />
       {:else if s.key}<Badge tone="warn" text="Not paired" />
       {:else}<Badge text="Not set up" />{/if}

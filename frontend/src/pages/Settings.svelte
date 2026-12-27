@@ -99,13 +99,13 @@
   }
 
   // The section in view is the one the menu marks.
-  function spy(node: HTMLElement, name: string) {
+  const spy = (name: string) => (node: HTMLElement) => {
     const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && (active = name), {
       rootMargin: "-25% 0px -65% 0px",
     });
     observer.observe(node);
-    return { destroy: () => observer.disconnect() };
-  }
+    return () => observer.disconnect();
+  };
 </script>
 
   <div class="pb-16 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-10">
@@ -168,7 +168,7 @@
         {#each shown as s (s.name)}
           <section
             id={s.name}
-            use:spy={s.name}
+            {@attach spy(s.name)}
             class="scroll-mt-16 rounded-2xl border border-border bg-surface p-5 sm:p-6 lg:scroll-mt-6"
           >
             <h2 class="text-lg font-semibold">{s.title}</h2>

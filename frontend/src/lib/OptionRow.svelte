@@ -53,7 +53,7 @@
       {#if option.kind === "many"}
         <div {id} class="flex flex-wrap gap-2" role="group" aria-label={option.label}>
           {#each option.choices as [choice, text] (choice)}
-            {@const at = picked.indexOf(String(choice))}
+            {const at = $derived(picked.indexOf(String(choice)))}
             <button
               type="button"
               aria-pressed={at >= 0}

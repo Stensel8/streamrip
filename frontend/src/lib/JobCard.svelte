@@ -112,8 +112,9 @@
     {#if job && job.phases.length > 1}
       <ol class="mt-4 flex flex-wrap items-center gap-2 text-xs">
         {#each job.phases as phase, i (phase)}
-          {@const state =
-            job.status === "done" || i < at ? "done" : i === at ? (failed ? "failed" : "current") : "todo"}
+          {const state = $derived(
+            job.status === "done" || i < at ? "done" : i === at ? (failed ? "failed" : "current") : "todo",
+          )}
           {#if i}<li class="h-px w-6 bg-border" aria-hidden="true"></li>{/if}
           <li class="flex items-center gap-1.5 {state === 'todo' ? 'text-muted' : ''}">
             <span
