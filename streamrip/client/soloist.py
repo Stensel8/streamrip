@@ -78,6 +78,18 @@ PLAY_SHARE = 0.95
 SINK = "soloist_cap"
 RATE = 44100
 SINK_SPEC = f"float32le 2ch {RATE}Hz"
+# The sink and the stream that plays into it each carry a volume of their own,
+# and both are in the recording: a sink at 20% turned a -27 dBFS tone into
+# -68.7 dBFS, and Soloist's stream is at 0% -- aux0/aux1 at -inf dB -- so the
+# sink says RUNNING while its monitor, and the recording, is digital silence.
+# That 0 is the Connect session's volume: the app that pairs and plays sets it,
+# and a muted one sets 0 ("volume changed to 0%", 65 ms after Soloist begins
+# playing). It is raised over, and held: the fast looks cover the 65 ms Soloist
+# takes to apply the session's volume, the slow ones the rest of the track, in
+# case the app sends its volume again.
+LOUD_WAIT = 0.1
+LOUD_SETTLE = 3.0
+LOUD_SLOW = 2.0
 # The sink is exact silence until a track plays: sound above this (-90 dBFS)
 # is the track. Soloist says "playing" some 25 to 150 ms before its first
 # sound, so the cut starts at that sound (and 1 ms before it).
@@ -368,7 +380,9 @@ class SoloistBackend:
 
     def ensure_sink(self) -> None:
         """The virtual sink Soloist renders into, created on first use (and
-        again when it exists at another rate, as an older streamrip made it)."""
+        again when it exists at another rate, as an older streamrip made it),
+        and at full volume: what a mixer left its volume at is in the
+        recording (see LOUD_WAIT)."""
         if shutil.which("pactl") is None or shutil.which("parec") is None:
             raise NonStreamableError(UNSUPPORTED_PLATFORM)
         listed = run_cmd(["pactl", "list", "short", "sinks"])
@@ -379,6 +393,7 @@ class SoloistBackend:
             parts = line.split("\t")
             if len(parts) >= 4 and parts[1] == SINK:
                 if parts[3] == SINK_SPEC:
+                    self._loud_sink()
                     return
                 self._unload_sink()
                 break
@@ -389,6 +404,13 @@ class SoloistBackend:
         if loaded.returncode != 0:
             said = loaded.stderr.strip()[:300]
             raise NonStreamableError(f"Could not set up Spotify's own audio: {said}")
+        self._loud_sink()
+
+    @staticmethod
+    def _loud_sink() -> None:
+        """The capture sink at full volume, and not muted."""
+        run_cmd(["pactl", "set-sink-volume", SINK, "100%"])
+        run_cmd(["pactl", "set-sink-mute", SINK, "0"])
 
     @staticmethod
     def _unload_sink() -> None:
@@ -397,6 +419,66 @@ class SoloistBackend:
             parts = line.split("\t")
             if len(parts) >= 3 and f"sink_name={SINK}" in parts[2]:
                 run_cmd(["pactl", "unload-module", parts[0]])
+
+    @staticmethod
+    def _sink_index() -> str | None:
+        """pactl's index of the capture sink, or None when it is not there."""
+        listed = run_cmd(["pactl", "list", "short", "sinks"])
+        for line in listed.stdout.splitlines():
+            parts = line.split("\t")
+            if len(parts) >= 2 and parts[1] == SINK:
+                return parts[0]
+        return None
+
+    def _streams_on_sink(self) -> set[str]:
+        """The sink-inputs playing into the capture sink, by pactl index.
+
+        Everything on that sink is Soloist's: the sink is streamrip's own, and
+        nothing else is routed to it. The audio on the machine's other sinks
+        is not this module's to touch.
+        """
+        sink = self._sink_index()
+        if sink is None:
+            return set()
+        listed = run_cmd(["pactl", "list", "short", "sink-inputs"])
+        found = set()
+        for line in listed.stdout.splitlines():
+            # pactl's short form: <index> <sink index> <client> <driver> <spec>
+            parts = line.split("\t")
+            if len(parts) >= 2 and parts[1] == sink:
+                found.add(parts[0])
+        return found
+
+    @staticmethod
+    def _raise_stream(index: str) -> None:
+        """One stream on the capture sink to full volume, and unmuted."""
+        run_cmd(["pactl", "set-sink-input-volume", index, "100%"])
+        run_cmd(["pactl", "set-sink-input-mute", index, "0"])
+
+    def _keep_streams_loud(self, stop: threading.Event) -> None:
+        """Hold the volume of what plays on the capture sink at 100%, and
+        unmuted, until `stop` is set.
+
+        Soloist plays the track into the sink at the Connect session's volume,
+        and a session whose app is muted is 0%: the sink is RUNNING, the
+        monitor is -inf dB, and the track becomes a silent FLAC (which the
+        check refuses, so it went to the YouTube Music backend). The raise
+        comes after that 0 -- the two race by some 65 ms -- and is repeated
+        while Soloist settles, and then now and then for the rest of the play.
+        """
+        settle = time.monotonic() + LOUD_SETTLE
+        said: set[str] = set()
+        while not stop.wait(LOUD_WAIT if time.monotonic() < settle else LOUD_SLOW):
+            for index in self._streams_on_sink():
+                self._raise_stream(index)
+                if index not in said:
+                    said.add(index)
+                    logger.debug(
+                        "Spotify plays on %s at the session's volume: it is "
+                        "recorded at 100%% (stream %s)",
+                        SINK,
+                        index,
+                    )
 
     # --- the pairing -------------------------------------------------------------
 
@@ -563,6 +645,12 @@ class SoloistBackend:
         )
         recorder = None
         player = None
+        # Its stream plays at no volume until this says otherwise (see
+        # `_keep_streams_loud`): it starts with the player and ends with it.
+        watch = threading.Event()
+        watcher = threading.Thread(
+            target=self._keep_streams_loud, args=(watch,), daemon=True
+        )
         try:
             # ffmpeg's own pulse input is fixed at 16-bit and 48 kHz, so the
             # recording is parec's: raw 32-bit float at the sink's rate. The
@@ -572,6 +660,7 @@ class SoloistBackend:
             recorder = start_cmd([*parec, str(capture)], quiet=True)
             t_recorder = time.monotonic()
             time.sleep(2)
+            watcher.start()
             # -v: only its verbose log says what it plays (codec, bitrate); -z 100
             # is its smallest cache: without a limit it keeps every track it played.
             argv = [str(binary), "-v", "-n", self.device_name, "-k", self.api_key]
@@ -625,6 +714,9 @@ class SoloistBackend:
                 out_path.unlink(missing_ok=True)
                 raise self._refuse(uri, str(e)) from e
         finally:
+            watch.set()
+            if watcher.is_alive():
+                watcher.join(timeout=2)
             self._stop(recorder)
             if player is not None and player.poll() is None:
                 player.kill()

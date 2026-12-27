@@ -366,6 +366,97 @@ def test_a_silence_that_lasts_longer_than_the_search_leaves_the_cut_alone(tmp_pa
     assert SoloistBackend._first_sound(capture, earliest=0.0) is None
 
 
+def test_a_capture_sink_is_set_to_full_volume_even_when_it_was_already_made(backend):
+    # A mixer's 0% on the sink (or on the stream playing into it) is in the
+    # recording: the sink said RUNNING while its monitor was -inf dB.
+    SoloistBackend.ensure_sink(backend)  # the fake's sink is there, at its spec
+
+    assert ["pactl", "set-sink-volume", soloist.SINK, "100%"] in backend.pactl
+    assert ["pactl", "set-sink-mute", soloist.SINK, "0"] in backend.pactl
+
+
+def test_a_capture_sink_that_had_to_be_made_is_set_to_full_volume_too(
+    backend, monkeypatch
+):
+    made = []
+
+    def run_cmd(cmd, timeout=20):
+        made.append(cmd)
+        said = "3827" if cmd[1] == "load-module" else ""
+        return SimpleNamespace(stdout=said, stderr="", returncode=0)
+
+    monkeypatch.setattr(soloist, "run_cmd", run_cmd)
+
+    SoloistBackend.ensure_sink(backend)
+
+    assert made[0][1:4] == ["list", "short", "sinks"]
+    assert ["pactl", "set-sink-volume", soloist.SINK, "100%"] in made
+    assert ["pactl", "set-sink-mute", soloist.SINK, "0"] in made
+
+
+def wait_for(condition, timeout=10.0):
+    """Whether `condition` came true within `timeout`: a thread, not a clock."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if condition():
+            return True
+        real_sleep(0.01)
+    return False
+
+
+@contextmanager
+def watched(backend):
+    """`_keep_streams_loud` in its thread, until the caller is done with it."""
+    stop = threading.Event()
+    watcher = threading.Thread(target=backend._keep_streams_loud, args=(stop,))
+    watcher.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        watcher.join(10)
+
+
+def test_the_stream_that_comes_at_no_volume_is_raised_to_full(backend):
+    # Measured: Soloist's stream is aux0/aux1 at 0% / -inf dB, so the sink
+    # played and the recording was digital silence.
+    backend.streams = {"5236"}
+
+    with watched(backend):
+        raised = wait_for(
+            lambda: ["pactl", "set-sink-input-volume", "5236", "100%"] in backend.pactl
+        )
+
+    assert raised, backend.pactl
+    assert ["pactl", "set-sink-input-mute", "5236", "0"] in backend.pactl
+
+
+def test_a_volume_that_the_session_sets_back_to_zero_is_raised_again(backend):
+    # Soloist applies the session's volume 65 ms after it begins playing: a
+    # raise that came first is undone, and the recording goes silent.
+    backend.streams = {"5236"}
+    raise_it = ["pactl", "set-sink-input-volume", "5236", "100%"]
+
+    with watched(backend):
+        wait_for(lambda: backend.pactl.count(raise_it) >= 3)
+
+    assert backend.pactl.count(raise_it) >= 3, backend.pactl
+
+
+def test_the_audio_on_the_machines_other_sinks_is_left_alone(backend):
+    # music-assistant-companion plays on sink 62, and stays its own: only the
+    # capture sink is streamrip's to touch.
+    backend.streams = {"5236"}
+
+    with watched(backend):
+        wait_for(
+            lambda: ["pactl", "set-sink-input-volume", "5236", "100%"] in backend.pactl
+        )
+
+    touched = {cmd[2] for cmd in backend.pactl if cmd[1].startswith("set-sink-input")}
+    assert touched == {"5236"}
+
+
 def test_the_prefs_ask_for_lossless_without_normalization(monkeypatch, tmp_path):
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
     prefs = tmp_path / "soloist" / "settings" / "Users" / "someone-user" / "prefs"
@@ -400,6 +491,8 @@ def backend(monkeypatch):
     """A SoloistBackend with its surroundings faked; `calls` says what ran."""
     backend = SoloistBackend(make_config().session.spotify)
     backend.calls = []
+    backend.pactl = []  # the pactl commands that ran
+    backend.streams = set()  # the sink-inputs playing on the capture sink
 
     def encode(ffmpeg, capture, *_):
         assert capture.is_file(), "the capture was removed before the encode"
@@ -409,6 +502,22 @@ def backend(monkeypatch):
         backend.calls.append("refresh")
         return Path("/soloist")
 
+    def run_cmd(cmd, timeout=20):
+        backend.pactl.append(cmd)
+        said = ""
+        if cmd[1:] == ["list", "short", "sinks"]:
+            said = (
+                "62\talsa_output.pci\tPipeWire\ts32le 2ch 48000Hz\tRUNNING\n"
+                f"3827\t{soloist.SINK}\tPipeWire\t{soloist.SINK_SPEC}\tSUSPENDED\n"
+            )
+        elif cmd[1:] == ["list", "short", "sink-inputs"]:
+            said = "4974\t62\tclient\tPipeWire\ts32le 2ch 48000Hz\n"
+            said += "".join(
+                f"{index}\t3827\tclient\tPipeWire\t{soloist.SINK_SPEC}\n"
+                for index in sorted(backend.streams)
+            )
+        return SimpleNamespace(stdout=said, stderr="", returncode=0)
+
     monkeypatch.setattr(SoloistBackend, "supported", property(lambda self: True))
     monkeypatch.setattr(backend, "ensure_binary", lambda: Path("/soloist"))
     monkeypatch.setattr(backend, "ensure_sink", lambda: None)
@@ -417,6 +526,7 @@ def backend(monkeypatch):
     monkeypatch.setattr(backend, "_encode", encode)
     monkeypatch.setattr(backend, "_check", lambda *a: backend.calls.append("check"))
     monkeypatch.setattr(soloist, "require_ffmpeg", lambda: "ffmpeg")
+    monkeypatch.setattr(soloist, "run_cmd", run_cmd)
     monkeypatch.setattr(time, "sleep", lambda s: None)
     monkeypatch.setattr(soloist, "BUSY_WAIT", 0)
     return backend
