@@ -18,6 +18,8 @@
   "semanticCommits": "enabled",
   "enabledManagers": [
     "pep621",
+    "uv",
+    "cargo",
     "github-actions",
     "nix",
     "dockerfile",
