@@ -366,7 +366,20 @@ def test_a_silence_that_lasts_longer_than_the_search_leaves_the_cut_alone(tmp_pa
     assert SoloistBackend._first_sound(capture, earliest=0.0) is None
 
 
-def test_a_capture_sink_is_set_to_full_volume_even_when_it_was_already_made(backend):
+@pytest.fixture
+def sound_server(monkeypatch):
+    """`pactl` and `parec` on the path: a machine without a sound server has
+    neither, and `ensure_sink` refuses before it runs a single command."""
+    monkeypatch.setattr(
+        shutil,
+        "which",
+        lambda name: f"/usr/bin/{name}" if name in {"pactl", "parec"} else None,
+    )
+
+
+def test_a_capture_sink_is_set_to_full_volume_even_when_it_was_already_made(
+    backend, sound_server
+):
     # A mixer's 0% on the sink (or on the stream playing into it) is in the
     # recording: the sink said RUNNING while its monitor was -inf dB.
     SoloistBackend.ensure_sink(backend)  # the fake's sink is there, at its spec
@@ -376,7 +389,7 @@ def test_a_capture_sink_is_set_to_full_volume_even_when_it_was_already_made(back
 
 
 def test_a_capture_sink_that_had_to_be_made_is_set_to_full_volume_too(
-    backend, monkeypatch
+    backend, monkeypatch, sound_server
 ):
     made = []
 
