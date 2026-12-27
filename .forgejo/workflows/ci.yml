@@ -3,7 +3,13 @@
 # left out here runs on GitHub instead, on pushes made there directly:
 #   - Windows and macOS: opencommit.eu has Linux runners only.
 #   - CodeQL and the Trivy scan: they report to GitHub's Security tab.
-#   - The Nix flake check: it needs a Nix install the runner container lacks.
+#   - The Nix flake check: it needs a Nix install the runner lacks.
+#
+# Every job here runs on `pi`, the arm64 machine at home: it is idle most of the
+# day, while the container runner in the datacentre is shared with other repos.
+# The x86 half of this is GitHub's, which runs the whole Python suite on
+# ubuntu-latest on every push. A job at home is only ever reached from this
+# repository's own branches, never from a fork's.
 name: CI
 
 on:
@@ -14,7 +20,11 @@ on:
 
 jobs:
   lint:
-    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'push'
+      || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: pi
+    timeout-minutes: 30
     steps:
       - uses: https://opencommit.eu/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,7 +42,11 @@ jobs:
   # committed in streamrip/web/static/app, which is what users run (no Node).
   # A dependency update fails here until `npm run build` is committed with it.
   web:
-    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'push'
+      || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: pi
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: frontend
@@ -54,7 +68,11 @@ jobs:
   # toolchain: the runner brings rustup, and this keeps the workflow to actions
   # the repo already pins.
   rust:
-    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'push'
+      || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: pi
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: engine/streamrip-rs
@@ -82,7 +100,11 @@ jobs:
       - run: cargo test --locked --release
 
   test:
-    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'push'
+      || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: pi
+    timeout-minutes: 30
     steps:
       - uses: https://opencommit.eu/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -102,17 +124,6 @@ jobs:
   # Installing the way users do on Linux: the installer fetches uv and
   # Python 3.15 itself, and fails when streamrip --version does.
   install:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: https://opencommit.eu/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: ./install.sh && .venv/bin/streamrip --help
-
-  # The tests on arm64, on the pi. The pi is at home: a pull request reaches it
-  # only from a branch of this repository (Patchbot's included), never from
-  # someone else's fork.
-  test-arm64:
     if: >-
       github.event_name == 'push'
       || github.event.pull_request.head.repo.full_name == github.repository
@@ -122,13 +133,7 @@ jobs:
       - uses: https://opencommit.eu/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: true
-          # Beside the checkout, so packages are hardlinked into .venv, not copied.
-          cache-local-path: ${{ github.workspace }}/.uv-cache
-      - run: uv sync --locked --python 3.15
-      - run: uv run --locked pytest -m "not login"
+      - run: ./install.sh && .venv/bin/streamrip --help
 
   # Real accounts, from home (services refuse data centres), with the
   # STREAMRIP_STATE secret: the [qobuz], [tidal] and [deezer] sections of a
