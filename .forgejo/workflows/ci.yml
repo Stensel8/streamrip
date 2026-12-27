@@ -62,7 +62,16 @@ jobs:
       - uses: https://opencommit.eu/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup toolchain install stable --profile minimal --no-self-update
+      # The runner on opencommit.eu is a bare image without a toolchain, where
+      # GitHub's runner brings rustup. Installed once here, then found on PATH.
+      - name: Toolchain
+        run: |
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+              | sh -s -- -y --profile minimal --default-toolchain stable
+          fi
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          echo "PATH=$HOME/.cargo/bin:$PATH" >> "$GITHUB_ENV"
       - run: rustup component add rustfmt clippy
       # The tree is formatted and lint-clean, so a change that is neither says so
       # here instead of in a review later.
