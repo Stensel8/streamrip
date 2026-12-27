@@ -1,24 +1,10 @@
-//! The audio's cipher: table-driven 16-byte blocks over the state, with the
-//! d-chain folded in every time the state wraps.
+//! The audio's cipher: 16-byte blocks over the state, with the d-chain folded in
+//! every time the state wraps.
 //!
-//! The block function is `block.rs` (transcribed from the Go reference's lift, so
-//! both sides come from one source). This module is the readable half: the flat
-//! image, the wrap, and the XOR.
-//!
-//! Layout of the image the block function works on — offsets in the image, not
-//! in the key state; the state is its first 744 bytes and each new block is
-//! written just past it:
-//!
-//! ```text
-//!   0x000000  state (744 bytes)
-//!   0x0002E8  the block this call writes (16 bytes)
-//!   0x001000  the tables (114688 bytes, assets/tables.bin), seven banks of 0x4000
-//!   0x01D000  end of the tables
-//!   0x020000  the block function's own scratch stack, growing down
-//! ```
-//!
-//! Measured: the cipher is NOT standard AES (5/5 openssl comparisons differ), so
-//! the lifted block function is the only correct implementation we have.
+//! The block function is [`crate::block`]; this module owns the flat image (the
+//! state at 0, the new block just past it, the tables at `TABLES_AT`), the wrap
+//! and the XOR. The cipher is not AES, so the transcribed block is the only
+//! correct implementation we have.
 
 use crate::chain::chain_of;
 use crate::{Error, Result, STATE_LEN};
@@ -115,12 +101,10 @@ pub fn bytes_from_state(state: &[u8], n: usize) -> Result<Vec<u8>> {
 /// Asks many candidate states for their first block, which is what a memory
 /// sweep needs: it runs over tens of millions of windows in a live heap.
 ///
-/// Two things make this cheap enough to be worth its own type. The image is
-/// allocated once instead of once per candidate (that allocation, five and a
-/// half megabytes, was the whole cost of a sweep), and the d-chain is left out
-/// because the first block cannot see it: a chain byte is folded in only on the
-/// wrap exit, and nothing has wrapped before the first block. So one candidate
-/// is a 744-byte copy and one block step, not a keystream.
+/// Two things make this cheap enough to be worth its own type: the image is
+/// allocated once instead of per candidate, and the d-chain is left out because
+/// the first block cannot see it (a chain byte is folded in only on the wrap
+/// exit). So one candidate is a 744-byte copy and one block step.
 pub struct FirstBlock {
     mem: Vec<u8>,
 }

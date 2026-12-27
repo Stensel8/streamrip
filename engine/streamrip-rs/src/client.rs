@@ -1,21 +1,9 @@
 //! Where the desktop client is, and how to ask it to play something.
 //!
-//! Two things in this crate need the client itself: the sweep reads its memory
-//! (that is [`crate::scan`]) and the record route has to start a track so the
-//! client builds a key. Both need the same answer first — *which* of the
-//! client's many processes is the one that holds the keys — and that answer does
-//! not depend on how the client was installed.
-//!
-//! The client is a Chromium application: one browser process, a crashpad
-//! handler, two zygotes, and a gpu/network/storage/renderer helper per job. All
-//! of them run the same image and all of them inherit `argv[0]`, so a name is
-//! not enough to tell them apart; the browser process is the one whose parent is
-//! not another client process (see [`client_pid`]).
-//!
-//! Starting a track goes through MPRIS, the interface the client publishes on
-//! the session bus. That is the same door a desktop user takes, it works for a
-//! flatpak and for a native install alike, and it does not start a second
-//! process. Only when the bus does not answer is the image executed directly.
+//! The client is a Chromium application: one browser process and helpers that all
+//! share its image and `argv[0]`, so the browser process is the one whose parent is
+//! not another client process ([`client_pid`]). A track is started over MPRIS,
+//! which works the same for a flatpak and for a native install.
 
 use crate::{Error, Result};
 use std::process::{Command, Stdio};
@@ -38,13 +26,12 @@ fn is_client_image(argv0: &str) -> bool {
 /// The client's pid, by its command line: a flatpak app runs as a normal
 /// process here, and so does a native install, so `/proc/<pid>/cmdline` names it.
 ///
-/// The client is a family of processes that all share that argv[0]: the crashpad
-/// handler, the zygotes, the gpu and network helpers, and the browser process
-/// that holds the keys. Chromium makes the helpers children of the browser
-/// process, so a candidate whose parent is also the client is not the one we
-/// want; the helpers that escape that test (they rewrite their own title) are
-/// skipped by `--type=` when that switch survives. When neither test separates
-/// them, the browser process is the one that has children of its own.
+/// The client is a family of processes that all share that argv[0]: crashpad, the
+/// zygotes, the gpu and network helpers, and the browser process that holds the
+/// keys. The helpers are children of the browser process, so a candidate whose
+/// parent is another client process is not the one we want; `--type=` catches the
+/// ones that rewrite their own title. When neither test separates them, the
+/// browser process is the one with children of its own.
 pub fn client_pid() -> Option<u32> {
     let mut candidates: Vec<u32> = Vec::new();
     let dir = std::fs::read_dir("/proc").ok()?;

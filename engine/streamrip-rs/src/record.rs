@@ -1,20 +1,9 @@
 //! One play, and the record the client builds for that track.
 //!
-//! Streaming a track does not leave its key state lying in the client's memory
-//! (§85): the state exists while the client builds it, and is gone again once the
-//! file is open. So a track nobody has downloaded has no state to sweep for, and
-//! the only way in is to be there at the moment it is built — a breakpoint on the
-//! record dispatcher, and one play.
-//!
-//! What lands in `rsi` at that breakpoint is 32 bytes: 24 of them are the key
-//! material the machine eats, and the rest is the head of the round's answer.
-//! Only one record of a play opens the file we are after, and the cipher decides
-//! which: expand a candidate to a state, take its first block, and it must turn
-//! our object's first bytes into `fLaC` (§88, §90).
-//!
-//! The offsets are per client build, so this is pinned with the version pin in
-//! [`crate::net::CLIENT_VERSION`] and needs its own measurement round when
-//! Spotify ships a new one.
+//! A track that only streams leaves no state behind: it exists while the client
+//! builds it. So the way in is to be there at that moment — a breakpoint on the
+//! record dispatcher, and one play; the cipher picks the candidate that opens our
+//! file. The offsets are per client build (`crate::net::CLIENT_VERSION`).
 
 use crate::{Error, Result, keystream, state};
 use crate::{hex_decode, net};

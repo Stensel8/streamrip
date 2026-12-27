@@ -1,24 +1,9 @@
 //! Finding a live key state in the client's own memory, without a debugger.
 //!
-//! Getting a track's key out of the running client used to mean attaching gdb,
-//! setting watchpoints and reading a state by hand. It does not have to: the
-//! 744-byte state has a 514-byte stretch at `0xe0` that is the same in every
-//! state measured so far (127 of them: the four captured file ids and the 123
-//! collapsed classes). A memory scan for that stretch, then 0xe0 bytes back,
-//! yields candidate states — and a candidate is proven by what it can decrypt,
-//! not by where it was found.
-//!
-//! Measured on this machine: the writable range is 755 MB and the readable one
-//! 1.26 GB. A walk reads them at about 58 MB/s — thirteen seconds for the first,
-//! twenty for the second — because the marker is one pass over a chunk and the
-//! cipher runs only where a marker matched. (Looking at every eighth byte with
-//! the cipher instead ran at 4 MB/s: fourteen times slower for the same answer.)
-//!
-//! The file id is a separate matter. It is not stored on disk in any form this
-//! could recover (1.5 GB of the profile scanned) and it does not sit next to the
-//! state in memory (16 KB either side searched). So the caller supplies the
-//! file id, and the first block of the ciphertext does the proving: a candidate
-//! state that decrypts it to `fLaC` is the right one.
+//! The state has a 514-byte stretch at `0xe0` that is the same in every state
+//! measured so far, so one pass finds candidates and the cipher proves them: a
+//! state that turns the object's first bytes into `fLaC` is the right one. The file
+//! id is not stored anywhere we could recover, so the caller supplies it.
 
 use crate::find;
 use crate::{Error, Result};
@@ -108,21 +93,18 @@ pub const MARKER: [u8; 32] = [
 /// Every 744-byte window in the readable regions that the oracle says opens
 /// this file, without any idea of the layout.
 ///
-/// The marker search above finds states by their shape, and a track that is
-/// only streaming does not sit where that shape lives (NOTES §81.3). This walks
-/// the regions instead and lets the cipher answer: the object's own ciphertext
-/// bytes, XOR the state's own keystream, must come out as the start of a
-/// container. `want` is that start, and it should be longer than four bytes:
-/// a sweep that looks for one file can afford four, one that looks for hundreds
-/// cannot (NOTES §83).
+/// The marker search above finds states by their shape, and a track that is only
+/// streaming does not sit where that shape lives. This walks the regions instead
+/// and lets the cipher answer: the object's own ciphertext bytes, XOR the state's
+/// own keystream, must come out as the start of a container. `want` is that
+/// start, and it should be longer than four bytes: a sweep that looks for one
+/// file can afford four, one that looks for hundreds cannot.
 ///
-/// Which region to walk, and how: the client reserves large arenas and commits
-/// only part of them, so a whole-region read fails with EIO at the first
-/// uncommitted page and would throw away the committed pages behind it. The
-/// walk therefore reads a megabyte at a time, overlaps by one state so a state
-/// on a chunk edge is still seen, and steps over the holes. Inside a chunk the
-/// marker is what is searched for — that is the cheap half — and only where it
-/// matches does the cipher get a say.
+/// The client reserves large arenas and commits only part of them, so a
+/// whole-region read fails at the first uncommitted page. The walk reads a
+/// megabyte at a time, overlaps by one state so a state on a chunk edge is still
+/// seen, and steps over the holes; inside a chunk it looks for the marker, and
+/// only where that matches does the cipher get a say.
 pub fn sweep_oracle(
     pid: u32,
     head: &[u8],

@@ -1,17 +1,15 @@
 """The Rust engine's door: where `streamrip-rs` is, and how a call is made.
 
-The app is Python and stays Python; the work that pays to be native — the
-keystream, the block steps, the key chain, the decode — is Rust, in one binary
-with subcommands (`capture`, `fetch`, `key`, `session`, `login`, …). This module
-is the only place that knows where that binary lives and how it is started, so
-no other module builds a command line of its own.
+The app is Python and stays Python; the work that pays to be native — the key
+material, the cipher, the decode — is Rust, in one binary with two commands
+(`capture`, `modern`). This module is the only place that knows where that
+binary lives and how it is started, so no other module builds a command line of
+its own.
 
-An install says where the engine is with `STREAMRIP_RS`; a package puts it
-where `SYSTEM` names; an install that fetches it keeps it beside the other
-programs streamrip fetches. No engine at all is not an error here: `path()`
-says None, and the caller decides what it does without one (the direct backend
-then falls back on the archived Go tool if a machine still has it, or says the
-audio is YouTube Music's).
+An install says where the engine is with `STREAMRIP_RS`; a package puts it where
+`SYSTEM` names; an install that fetches it keeps it beside the other programs
+streamrip fetches. No engine at all is not an error here: `path()` says None, and
+the caller decides what it does without one.
 """
 
 from __future__ import annotations

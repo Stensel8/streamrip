@@ -753,7 +753,7 @@ def keys_list():
     console.print(table)
     # A state is what the engine decrypts with; a record alone is not enough,
     # so the two are counted apart instead of one "usable" that promises more
-    # than the store can keep (§237).
+    # than the store can keep.
     ready = sum(1 for entry in held if entry.state)
     records = sum(1 for entry in held if entry.record)
     console.print(

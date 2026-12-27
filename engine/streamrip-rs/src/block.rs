@@ -1,24 +1,9 @@
 //! The client's own block function, transcribed from its machine code.
 //!
-//! This is the one file in the crate that is not written the way a person
-//! would write it, and that is deliberate: it started as a lift of the client's
-//! instruction stream (through the Go reference's `block_gen.go`), so the
-//! variables are the client's registers and a line is an instruction. Those
-//! names stay, because they let a reader put this next to a disassembly and
-//! follow along. The scaffolding around them -- a saved-register dance on a
-//! fake stack, and 324 one-shot temporaries -- is gone.
-//!
-//! What it does, in words: one call finishes one 16-byte block over the flat
-//! image `keystream` sets up (state at 0, the finished block at `BLOCK_AT`,
-//! seven banks of four 1 KiB tables at `TABLES_AT`). A state word is split into
-//! four bytes, each byte indexes one table of the current bank, and the four
-//! lookups are XORed with a key word to make the next state word; fifty-two
-//! such word operations, then the block is written and a few bytes exchanged.
-//! Returns true when the call took the wrap exit.
-//!
-//! The arithmetic wraps like the client's, so overflow checks are off crate
-//! wide. `the_step_still_does_what_it_did` pins the arithmetic with a
-//! fingerprint taken before the scaffolding was removed.
+//! The names are its registers and a line is an instruction, so this file can be
+//! read next to a disassembly: one call finishes one 16-byte block over the flat
+//! image `keystream` sets up. The arithmetic wraps like the client's, so overflow
+//! checks are off crate wide; `the_step_still_does_what_it_did` pins it.
 
 use crate::keystream::TABLES_AT;
 

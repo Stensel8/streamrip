@@ -40,10 +40,9 @@ def tool_ready() -> bool:
 def tool_command() -> list[str] | None:
     """How the direct tool is started: the argv, before track and path.
 
-    The engine takes the track, the duration and the out path behind `capture`.
-    The Go tool that used to do this job is archived (it lived in `client/rip`), so
-    a binary still lying around from an older install is only a last resort; the
-    same three arguments mean the same thing to both.
+    The engine takes the track, the duration and the out path behind `capture`. A
+    binary left behind by an older install is only a last resort; the same three
+    arguments mean the same thing to both.
     """
     engine = rustbridge.path()
     if engine is not None:
@@ -117,9 +116,9 @@ class DirectBackend:
     def login(self) -> str:
         """The desktop role's token: one login, handed to every call of the tool.
 
-        The engine asks for it as `$STREAMRIP_TOKEN`; the archived Go tool asked
-        for `$STREAMRIP_SPOTIFY_TOKEN`. Both are set, so neither entrance needs a
-        store of its own that could drift away from the one the person set up.
+        The engine asks for it as `$STREAMRIP_TOKEN`; an older tool asked for
+        `$STREAMRIP_SPOTIFY_TOKEN`. Both are set, so neither entrance needs a store
+        of its own that could drift away from the one the person set up.
         """
         if self._login is None:
             self._login = desktop_token(self.config, self._save)
@@ -169,9 +168,9 @@ class DirectBackend:
                 raise self._refuse(track_id, "the tool is not on this machine")
             argv = [str(fetched)]
         # One login serves both entrances: the engine asks for `$STREAMRIP_TOKEN`
-        # and the archived Go tool for `$STREAMRIP_SPOTIFY_TOKEN`. Handing it to
-        # the engine instead of letting it read a store of its own is what keeps
-        # one login per person instead of two that drift apart.
+        # and an older tool for `$STREAMRIP_SPOTIFY_TOKEN`. Handing it to the engine
+        # instead of letting it read a store of its own keeps one login per person
+        # instead of two that drift apart.
         token = self.login()
         env = {**os.environ, "STREAMRIP_TOKEN": token, "STREAMRIP_SPOTIFY_TOKEN": token}
         process = subprocess.Popen(

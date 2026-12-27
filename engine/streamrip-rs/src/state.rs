@@ -1,28 +1,9 @@
 //! The 744-byte key state: what a file's audio is wrapped with.
 //!
-//! # Measured specification
-//!
-//! `state = ExpandKey24(key24)` — the client's VM at `module+0x22ceaf0` run as
-//! its own program: 24 bytes in, 744 bytes out. Measured on this install:
-//!
-//! - 766 key24's from one live capture expand to **123 distinct states, 0
-//!   failures**; no source ever splits (23 extracts of one file give 23
-//!   different key24's and exactly one state).
-//! - The head of key24 is `(reads1 || reads2) XOR installConst` (`766/766` on the
-//!   live capture); the tail is NOT free (192/192 single-bit flips change the
-//!   state) and is not an affine function of the head (1919 pairs, 0/128 bits).
-//! - The state carries a fixed marker `2f e7` at `[0x0E:0x10]`; it is a layout
-//!   constant, not a validity check.
-//! - 520 of the 744 bytes are input-independent; the informative part is the
-//!   232 bytes at `0..0xE0` and `0x2E0..0x2E8`.
-//!
-//! # What this module does today
-//!
-//! The **program is decoded**, and that is verified against the Go reference:
-//! the same bytes give 92 bodies, 124 records, 202834 operations and the same
-//! fingerprint. What is not ported yet is the interpreter that runs them
-//! (`VM::run` in the Go reference); `expand_key24` therefore still refuses
-//! instead of guessing.
+//! [`expand_input`] runs the client's own derivation program (decoded into
+//! `assets/`) over 1..28 bytes of key material and returns the state; 24 bytes is
+//! the usual case. Every state carries a fixed `2f e7` at `0x0e`, so
+//! [`has_marker`] tells a state from a stray buffer of the same length.
 
 use crate::{Error, KEY24_LEN, STATE_LEN};
 
@@ -446,11 +427,11 @@ mod tests {
 
     #[test]
     fn a_live_derive_starts_with_the_clients_bytes() {
-        // Measured on 16 Dec (NOTES §79): the client puts the 24-byte key
-        // material at arena+0x104fc (slot-0x1c) and the machine computes the
-        // 744-byte state there. These vectors pin the first 16 bytes of two
-        // tracks; the rest of the state was never compared with the client, so
-        // the name says "starts with", not "byte for byte" (NOTES §127).
+        // The client puts the 24-byte key material at arena+0x104fc
+        // (slot-0x1c) and the machine computes the 744-byte state there. These
+        // vectors pin the first 16 bytes of two tracks; the rest was never
+        // compared with the client, so the name says "starts with", not
+        // "byte for byte".
         let vectors = [
             (
                 "35e9131c0a8d549f29c1d094e9e1a80f5a7575a274a6f10d",
@@ -486,15 +467,13 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "the record is not a key24: the dress step is open (NOTES §71/§72); this vector must pass later"]
+    #[ignore = "open: the step from this record to its state is not decoded yet"]
     fn the_void_record_matches_the_client_state() {
-        // From the VMRUN hook on 16 Dec: the client's result for this record is
-        // the state we cut out of memory for fid a8d87eb2…. That means: this
-        // 24-byte record goes *straight* through the VM to that state. Our
-        // `expand_key24` does not do that (yet) — there is a step in between that
-        // the client does elsewhere (the "dress", NOTES §71/§72). As soon as this
-        // test passes, the chain is complete without a client. Until then:
-        // ignored, not green.
+        // The client's own result for this record is the state we cut out of
+        // memory for fid a8d87eb2…, so the record does not go *straight* through
+        // the VM to that state: the client does one step in between that we have
+        // not decoded. When it is, the chain needs no client at all. Until then
+        // this is ignored, not green.
         let record = hex24("e4cddb1205c41b099ca2646694e107668d9658619b5613a9");
         let st = expand_key24(&record).expect("expansion");
         let want = "ed899818f70f751601c0e61cd1412fe7d2ecea1f0e338cde7d0cbd63ac8f01d5";

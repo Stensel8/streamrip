@@ -1,40 +1,12 @@
-//! A Spotify track from the client's own bytes, in Rust — nothing else.
+//! A Spotify track from the client's own bytes, in Rust.
 //!
-//! The engine has two commands and one job. `capture` takes a track and finishes
-//! it: resolve the file, get its key state (from the store, or from the running
-//! client when it is playing that track), fetch the CDN object, XOR it with the
-//! keystream and trim the client's chunk tail. `modern` runs the current build's
-//! cipher on its own, on an audio key you already have.
+//! `capture <track> <seconds> <out>` resolves the file, gets its key (from the
+//! store, or from the running client), fetches the object and writes the FLAC.
+//! `modern` runs the current build's cipher on an audio key you already have.
 //!
-//! ```text
-//!   fid ──resolve──► signed CDN URL ──GET──► ciphertext
-//!                                              │
-//!   state (744 B) ──chain──► keystream ────────┼──► XOR ──► FLAC ──► trim
-//!        ▲                                     │
-//!        └── store, or swept from the client ──┘
-//! ```
-//!
-//! Everything is measured, not guessed: `state`, `chain`, `keystream` and `block`
-//! reproduce the Go reference byte for byte and are pinned to live vectors (a
-//! known key24 expands to the state the client kept on disk; a live derive
-//! starts with the client's own bytes), `flac` trims where the stream ends, and
-//! `modern` matches the 1.3.12 cipher's own state and first blocks.
-//!
-//! # The modules
-//!
-//! | module | what it owns |
-//! |---|---|
-//! | [`net`] | resolve, download, the key store, and `curl` as the transport (no dependencies) |
-//! | [`scan`] | finding a live key state in the client's memory |
-//! | [`record`] | one play, and the record the client builds for that track |
-//! | [`auth`], [`session`] | the token we send, and the device id the client wants |
-//! | [`meta`] | track → file ids, formats, bitrates (`extended-metadata`) |
-//! | [`pb`] | protobuf by hand: the two readers and the two writers |
-//! | [`policy`] | one HTTP status → what it means (retry, permanent, empty) |
-//! | [`state`], [`vm`] | the 744-byte key state, and the interpreter that expands a key24 into it |
-//! | [`chain`], [`keystream`], [`block`] | the cipher: d-chain, block loop, and its transcribed block function |
-//! | [`modern`] | the 1.3.12 cipher, standalone: audio key in, keystream out |
-//! | [`flac`] | where the FLAC stream in a chunk ends |
+//! [`net`] speaks to the services and keeps the key store; [`state`] and [`vm`]
+//! turn key material into a state; [`chain`], [`keystream`] and [`block`] are the
+//! cipher; [`flac`] finds where the stream ends.
 
 pub mod auth;
 pub mod block;

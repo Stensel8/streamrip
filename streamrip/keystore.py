@@ -1,22 +1,15 @@
 """The key store: the states that let a track come down with nothing playing.
 
-The direct backend needs one thing per audio file that no server hands out: the
-744-byte state the keystream is cut from. It is the same state on every play of
-the same file — seventy plays of one file gave seventy different records and one
-state — so it is worth keeping, and worth carrying to another machine.
+The direct backend needs one value per audio file that no server hands out, and
+it is the same value on every play of that file, so it is worth keeping and worth
+carrying to another machine.
 
 The engine owns the folder (`<data>/streamrip/keys/<file id>.json`) and reads it
-before it asks the client for anything, so a state on disk is a download with
-nothing running behind it. This module is the app's door to that folder and
-nothing more: it says what is there, writes a state in, and moves states between
-machines as one small JSON file. Nothing here decrypts, and nothing here needs a
-client.
-
-An entry holds either the state or the 24-byte record the client built for the
-file (`key24`), which the engine expands itself; a state wins when both are
-present. A state is the better thing to share: it is the same value for
-everybody, it does not depend on which play produced it, and it is what a bundle
-carries.
+before it asks the client for anything. This module is the app's door to it and
+nothing more: it says what is there, writes a value in, and moves values between
+machines as one small JSON. Nothing here decrypts, and nothing here needs a
+client. An entry holds either a state or the record the client built for the file
+(`key24`), which the engine expands itself; a state wins when both are present.
 """
 
 from __future__ import annotations

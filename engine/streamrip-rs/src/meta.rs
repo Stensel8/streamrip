@@ -1,32 +1,9 @@
 //! Track → file ids, format and bitrate: the `extended-metadata` call.
 //!
-//! This is the port of gospot's `audioFilesAndID` (`internal/spot/identity.go`)
-//! and of `FormatName`/`AudioID` (`internal/spot/api.go`). Without this step
-//! our chain only knew fids someone had already written down somewhere; now it
-//! asks for them itself, the way the client does.
-//!
-//! ```text
-//!   POST spclient.wg.spotify.com/extended-metadata/v0/extended-metadata
-//!   Authorization: Bearer <our token>          (+ client-token, §54)
-//!   body: 1 { 1: "NL", 2: "spotify" }
-//!         2 { 1: "spotify:track:<id>", 2 { 1: 5 }, 2 { 1: 10 } }
-//! ```
-//!
-//! The answer is a series of `Any` messages (`{ 1: type_url, 2: value }`);
-//! the message whose type-url contains `AudioFiles` carries the file list:
-//!
-//! ```text
-//!   AudioFilesExtensionResponse
-//!     1[]  file: 1[0] { 1: file_id (20 B), 2: format }, 4[0]: bitrate
-//!     4[0] audio_id (16 B)   <- the id the HLS playlists address on
-//! ```
-//!
-//! We look the `Any` wrapper up recursively, just like gospot (depth ≤ 8),
-//! because the service returns answers in different nestings.
-//!
-//! Fixture: `assets/extended_metadata.bin` is one real answer (recorded with
-//! the `assets/` dump, see the test) — the parser is tested on that, not on
-//! made-up bytes.
+//! One protobuf request, and an answer of `Any` wrappers that carry the file list;
+//! the wrapper is looked up recursively, because the service nests it differently
+//! per answer. `assets/extended_metadata.bin` is one real answer, and the parser is
+//! tested on that rather than on made-up bytes.
 
 use std::path::PathBuf;
 
@@ -211,8 +188,8 @@ pub fn raw_metadata(track: &str) -> Result<Vec<u8>> {
     }
     let tok = crate::net::token()?;
     let body = request_body(&uri);
-    // The same headers as the client (and gospot): app version, platform and
-    // protobuf accept; a client token may come along (§54) and costs nothing.
+    // The same headers as the client: app version, platform and protobuf accept;
+    // a client token may come along and costs nothing.
     let ct = crate::net::client_token(false).unwrap_or_default();
     let headers = [
         format!("Authorization: Bearer {tok}"),

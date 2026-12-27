@@ -47,7 +47,7 @@ fn capture(track: &str, out: &std::path::Path) -> std::result::Result<(), String
     }
     // Why each lossless variant was turned down, in the order they were tried:
     // a track whose FLAC24 state is missing can still have a FLAC16 one, and the
-    // line the app shows should name both instead of only the last (§237).
+    // line the app shows should name both instead of only the last.
     let mut refused: Vec<String> = Vec::new();
     let mut played = false;
     for (format, name) in [
@@ -116,11 +116,10 @@ fn cmd_capture(args: &[String]) -> ExitCode {
 }
 
 fn cmd_modern(args: &[String]) -> ExitCode {
-    // `streamrip-rs modern <key-hex> [first] [count]` — the current
-    // desktop build's cipher on its own: a 16-byte audio key in,
-    // keystream out. No client running, no VM, no table blob: the four
-    // round tables the client ships fold into one 256-byte S-box and a
-    // handful of words (NOTES §189).
+    // `streamrip-rs modern <key-hex> [first] [count]` — the current desktop
+    // build's cipher on its own: a 16-byte audio key in, keystream out. No
+    // client, no VM, no table blob: its four round tables fold into one 256-byte
+    // S-box and a handful of words.
     let Some(key) = args.get(1).and_then(|k| streamrip_rs::hex_decode(k)) else {
         eprintln!("usage: streamrip-rs modern <key-hex> [first] [count]");
         return ExitCode::FAILURE;
@@ -146,7 +145,7 @@ fn cmd_modern(args: &[String]) -> ExitCode {
 /// Every state the captured bytes can expand to. Both the 24- and the 28-byte
 /// candidate are tried: a wrong key makes the machine read outside its image,
 /// which is a panic rather than an error, so the hook is muted and the panic is
-/// caught — a capture must not die on candidate one (NOTES §90).
+/// caught — a capture must not die on candidate one.
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {

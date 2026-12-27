@@ -5,65 +5,52 @@ upstream issues and pull requests.
 
 ## Unreleased
 
+- docs: the direct backend's pages say what a user has to know and point at the code for the rest; the engine's own notes and comments are cut to what a reader needs
+
 ## 2.9.4
 
-The client stops being a prerequisite and becomes a source: what it knows once, the store keeps.
+The client is a source now, not a prerequisite.
 
-- fix: the resolve answer lists a URL per CDN host, and the engine now walks them all instead of only the first, so a host that will not answer is skipped rather than ending the download
-- fix: a refused capture names every lossless variant it tried (`FLAC24: …; FLAC16: …`), because a state belongs to one file id and a track can have one without the other
-- fix: `streamrip keys list` counts states apart from records — a record alone is not something the engine can decrypt with, and the old summary counted both as ready
-- docs: the lossless page says where the key service stands now: it answers, and the open question is what the modern client does with that answer
-- feat: a file without a state is taken from the running client in one play and then kept — the engine starts the track over MPRIS, walks the client's memory with the file's own ciphertext as the oracle, and only falls back to a breakpoint when that finds nothing. Four files minted this way, each downloaded again with the client paused and byte-identical
-- fix: the engine no longer assumes a flatpak. The client is found by its own image (flatpak, `/usr/share/spotify`, or a copy elsewhere), the browser process is told apart from its helpers by its parent, and a track is started over the bus instead of a second client start — so a native install needs no `pkexec`
-- fix: a capture that catches nothing now says why (how many key blocks it saw, what gdb said, what the client was playing) instead of only that it caught nothing
-- refactor: one module owns the client (`src/client.rs`): which process it is, where its image lives, and how to ask it to play. The memory walk, the breakpoint route and the network path each keep to their own job
-- docs: the store holds a state or a record and both work; the lossless page states the measured fact plainly — the 24-byte block varies per play, the 744-byte state does not, so one capture per file lasts
+- fix: a CDN host that will not answer is skipped instead of ending the download
+- fix: a refused capture names every lossless variant it tried
+- fix: `streamrip keys list` counts only entries the engine can really use
+- feat: a track nobody has played is taken from the running client in one play and then kept; four files done this way downloaded again with the client paused, byte-identical
+- fix: a native install needs no `pkexec`: the client is found where it is, and a track is started over the bus
+- fix: a capture that catches nothing says why
+- refactor: one module owns the client (`src/client.rs`)
 
 ## 2.9.3
 
-A state on disk is a download with nothing playing, and the store now travels.
+A key on disk is a download with nothing playing, and the store now travels.
 
-- feat: `streamrip keys list`, `keys export [path]` and `keys import <path>`: the 744-byte states as one small JSON, so a track comes down on a machine that never played it (`keys export` writes to stdout, so a redirect or a pipe works and nothing has to be cleaned up)
-- feat: the store only offers an entry as usable when it really is one — a state is 744 bytes and carries the client's marker at `0x0e`, a record is 24 or 28: four memory dumps an old sweep left behind (prose and JSON fragments of the right length) were being counted and exported as ready, 51 → 47
-- fix: a refusal that reads `no state for fid …` now adds where one comes from (`streamrip keys import`), instead of leaving a play of the track as the only way out
-- docs: seventy plays of one file, measured with the engine's own expander: seventy different 24-byte key blocks, one byte-identical playplay answer, one state. The eight bytes behind the key are a per-play mask the client mixes in, so they are neither derived from the playplay answer nor needed — `eph` zeroed gives the same state
+- feat: `streamrip keys list`, `keys export [path]` and `keys import <path>`: the store as one small JSON, so a track comes down on a machine that never played it
+- feat: the store offers an entry as usable only when it really is one; four leftovers of an old sweep were being counted and exported as ready, 51 → 47
+- fix: a refusal that reads `no state for fid …` says where one comes from (`streamrip keys import`)
+- docs: seventy plays of one file, measured with the engine's own expander: seventy different keys, one answer, one stored key — the bytes behind it are a per-play mask and are not needed
 
 ## 2.9.2
 
-The engine does one job now — decrypt — and it says so in half the code.
+The engine does one job now, in half the code.
 
-- refactor: the engine is the decrypt path and nothing else. `harvest`, `record` and the two `sweep-*` commands are gone; `capture <track> <seconds> <out>` finds the key material itself (from its own store, or by reading the running client), fetches the CDN object, XORs the keystream and trims the client's chunk tail
-- perf: reading the client costs a marker search per chunk and a cipher block only where the marker matched, instead of a cipher block every eight bytes: 4 MB/s → 58 MB/s, a full walk in 13 s instead of eight minutes
-- refactor: dead code out, measured and not guessed — every module built as one binary so `dead_code` can speak: 197 items / 3 148 lines on the first pass, none left now. `src/` went 10 392 → 5 146 lines
-- refactor: one protobuf reader and writer (`pb.rs`), one `hex`/`hex_decode`/`find` in `lib.rs`, one error type; `cache`, `unlock`, `hls`, `source`, `client` are gone with the lanes they served
-- fix: the direct backend no longer asks for `harvest` or `record --play` (they no longer exist, and the calls were failing silently); one call to the engine, and the engine decides what it needs
-- feat: `STREAMRIP_SWEEP_MAX` bounds a sweep for a machine where reading another process is slow
+- refactor: `capture <track> <seconds> <out>` finds what it needs itself, from its own store or from the running client; `harvest`, `record` and the two `sweep-*` commands are gone
+- perf: reading the client went from work on every eight bytes to work only where it can matter: 4 MB/s → 58 MB/s, a full walk in 13 s instead of eight minutes
+- refactor: `dead_code` has nothing left to say; `src/` went 10 392 → 5 146 lines
+- refactor: one protobuf reader and writer (`pb.rs`), one hex helper, one error type
+- fix: the direct backend makes one call to the engine and lets the engine decide what it needs
+- feat: `STREAMRIP_SWEEP_MAX` bounds a sweep on a machine where reading another process is slow
 
 ## 2.9.1
 
-The direct backend's tool is the Rust engine, and the Go one is gone.
+The direct backend's tool is the Rust engine, and the old external one is gone.
 
-- feat: the direct Spotify backend now runs the Rust engine (`engine/streamrip-rs`) for its audio: `capture <track> <seconds> <out>`, the same three arguments the Go tool took, with the login read from the engine's own token files
-- feat: `streamrip-rs` is now built in the repo and shipped per platform as `streamrip-rs-<os>-<arch>`, so a fresh install fetches the engine instead of a Go binary
+- feat: the direct Spotify backend runs `engine/streamrip-rs` for its audio: `capture <track> <seconds> <out>`, with the login read from the engine's own token files
+- feat: `streamrip-rs` is built in the repo and shipped per platform as `streamrip-rs-<os>-<arch>`, so a fresh install fetches the engine
 - feat: the engine's key side reads the HTTP status and `Retry-After` and decides per outcome (quota waits, auth refreshes once, a 4xx on a file id costs nothing, a network failure no longer closes the quota gate); `keystat` shows what it thinks without a request
-- feat: one door per service in the engine (`source <name> <verb>`) and `docs/SOURCES.md`, so a second service is one implementation and a row in a table
-- refactor: the Go tool (`streamrip/client/rip`) is removed; it is archived outside the tree, and `install.sh` no longer looks for Go
-- feat: `harvest <track>` and `sweep <pid|auto> <fid>` take a state out of the client's memory by letting the cipher answer (`keystream XOR head` must be the container's start), instead of looking for a marker at a known offset; the direct backend now asks for a harvest on "no state" instead of a marker scan
-- perf: the sweep oracle reuses one image instead of building a 5.5 MB one per candidate, and skips the d-chain the first block cannot see: 109 KB/s → 69 MB/s
-- fix: a sweep reads its regions a megabyte at a time, so an uncommitted page in a reserved arena no longer hides the committed pages behind it, and `STREAMRIP_SWEEP_ALL=1` covers shared read-only mappings too
-- feat: `record --play` starts the track itself, and the direct backend now asks for a capture on "no state" (once per track) before falling back to YouTube Music: a track nobody has downloaded comes out as FLAC after one play. `STREAMRIP_RECORD_PLAY=0` turns the audible part off
-- feat: `record <track> [seconds]` captures the record the client builds for a track (a breakpoint on its record dispatcher), keeps the candidate that opens one of the track's files, and stores it as key24: one play then makes the track downloadable as FLAC from Spotify, no key request for the lossless file id (NOTES §88)
-- fix: `client_pid` skips the client's helper processes (the crash handler was picked first) and copes with a rewritten, space-separated cmdline
-- feat: `dress [seconds] [--play <track>]` watches the place where the client hands its twenty-eight byte key material to the context (a gdb breakpoint, no writes), and prints it next to the file id it belongs to: the measurement §90 needed to tell a real record from the placeholder the client fills first
-- feat: `STREAMRIP_KEY_RAW=<path>` writes the key endpoint's raw body (status, length, every protobuf field), so the shape of an answer is read off the wire instead of inferred: measured tonight as two fields, sixteen bytes and four (NOTES §90.1)
-- feat: `dress [seconds] [--play <track>]` also logs both ends of the corridor that builds a record (`PREP` and the virtual call that hands it over, each with its return address), which is what named the producer function of §91
-- fix: `record` no longer dies on a wrong candidate: a key that makes the machine read outside its image is a panic, and a capture now catches it, tries both the twenty-four and the twenty-eight byte length, and reports what expanded
-- fix: a capture keeps the twenty-four byte prefix of a valid input as the record, so the flag bytes behind it (`00000000 01000000`) no longer end up in a key24
-- feat: a store entry may hold the 24-byte key material instead of the 744-byte state, and `state_for` expands it: an attributed capture is a usable key at a thirtieth of the size, verified end to end (24.9 MB FLAC from a key24-only entry, `flac -t` ok)
-- feat: `opens <fid> [state-hex...]` asks whether a state we hold opens a file id we have never seen (the class lane, one file at a time): the verdict is the container prefix, so a hit is a real share of keys, not a guess (NOTES §86)
-- feat: `try-state <fid> <input-hex>...` and `guess <fid> <tail-hex>...` expand a candidate through the client's own machine and score it against the state we hold for that file id (744 bytes of truth), or against the stored head when we hold none: a research loop for the last open link (NOTES §84)
-- feat: `sweep-files <dir>` runs the same many-heads test over a directory, so "is a state persisted anywhere" is one command and one number instead of a guess
-- fix: a head is resolved at the format its container implies; the resolve endpoint answers with the lossless CDN host for formats 16/22, where a Range on an Ogg file id is a 404
+- feat: one door per service in the engine (`source <name> <verb>`) and `docs/SOURCES.md`
+- refactor: the old external tool is removed from the tree, and `install.sh` no longer looks for it
+- fix: the client's helper processes are no longer mistaken for the client
+- fix: `STREAMRIP_KEY_RAW=<path>` writes the key endpoint's raw body, so its shape is read off the wire instead of inferred
+- fix: a head is resolved at the format its container implies
 - docs: the gospot page is marked historical, and the engine's code and output are English
 
 ## 2.8.6

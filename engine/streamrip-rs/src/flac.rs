@@ -1,14 +1,9 @@
 //! Where the FLAC stream in a chunk ends.
 //!
-//! The client delivers a lossless object whose tail is chunk padding: the audio
-//! stops, the bytes after it do not. Trimming that tail is what makes the file
-//! verify, and it cannot be done by guessing a CRC match — on one real object
-//! two CRC-16 hits appeared inside the body and the first was wrong. So the last
-//! frame is measured: its subframes and Rice-coded residuals are parsed, which
-//! fixes its length to the bit.
-//!
-//! This is a port of the Go reference (`flacstream.go`), test for test. The
-//! tests here are the same vectors, so a disagreement shows up on both sides.
+//! The client pads the object after the audio, and trimming that tail is what makes
+//! the file verify; a CRC match is not enough (one real object had two hits inside
+//! the body and the first was wrong). So the last frame is measured: its subframes
+//! and Rice-coded residuals fix its length to the bit.
 
 use crate::{Error, Result};
 

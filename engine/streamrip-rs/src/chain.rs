@@ -1,9 +1,8 @@
 //! The wrap d-chain: a key state's own advance.
 //!
-//! The state picks one row of the permutation (`state[0x2E4] & 0x7F`) and the
-//! chain is the orbit of `state[0x0D]` through it: one 256-byte row per key, and
-//! four turns so a whole file is covered. Ported from the Go reference
-//! (`chain.go`), which is verified against the shipped decoder's states.
+//! The state picks one row of the permutation (`state[0x2e4] & 0x7f`) and the
+//! chain is the orbit of `state[0x0d]` through it: one 256-byte row per key, four
+//! turns to cover a file.
 
 use crate::{CHAIN_LEN, Error, Result, STATE_LEN};
 
@@ -12,10 +11,8 @@ const ROW_KEY_AT: usize = 0x2E4;
 
 /// Builds a state's d-chain from the 128x256 permutation table.
 ///
-/// `table` is the client's own table (`dChain` in the Go reference, 32768
-/// bytes). It is a parameter and not shipped here on purpose: the table is
-/// measured data, and the port should not pretend to own it until it is
-/// embedded from the same source.
+/// `table` is the client's own 32768-byte permutation, passed in as measured
+/// data instead of shipped here: the code should not pretend to own it.
 pub fn chain_of(state: &[u8], table: &[u8]) -> Result<Vec<u8>> {
     if state.len() != STATE_LEN {
         return Err(Error::new("the key state is 744 bytes"));

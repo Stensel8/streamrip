@@ -1,9 +1,8 @@
 //! The two things the client sends that we did not: a device id and its session.
 //!
-//! `connect-state` wants a 40-hex device id, and the client keeps one in its
-//! own session file. When that file is there we read its id; when it is not, a
-//! fresh one is made and stored, so the id stays the same across runs — a new
-//! id on every call looks like a new device to the other side.
+//! `connect-state` wants a 40-hex device id. The client's own is read from its
+//! session file when that is there, and a fresh one is kept when it is not, so the
+//! id stays the same across runs.
 
 use std::path::PathBuf;
 
@@ -65,8 +64,7 @@ pub fn is_device_id(s: &str) -> bool {
 }
 
 /// A fresh device id from `/dev/urandom` (20 bytes -> 40 hex). The service
-/// accepts an unknown id: §57 did the PUT with a random id and got 200.
-/// `STREAMRIP_SESSION_DEVICE_ID` pins it for repeatability.
+/// accepts an unknown id; `STREAMRIP_SESSION_DEVICE_ID` pins it for repeatability.
 pub fn fresh_device_id() -> Result<String> {
     if let Ok(v) = std::env::var("STREAMRIP_SESSION_DEVICE_ID") {
         let v = v.trim().to_lowercase();

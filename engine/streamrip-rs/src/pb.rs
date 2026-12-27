@@ -1,12 +1,8 @@
 //! Protobuf by hand: the service speaks it, and so do we.
 //!
-//! Two shapes are needed. Reading keeps *every* field in order — a file list is
-//! field 1 repeated, and a reader that kept only the last value would lose it.
-//! Writing needs only a varint and a length-delimited block.
-//!
-//! Deliberately tolerant: a block that stops making sense ends the walk and
-//! what was read so far is returned. Half an answer is better than an error
-//! when the question is "is my `Any` in here".
+//! Reading keeps every field in order (a file list is field 1 repeated); writing
+//! needs a varint and a length-delimited block. Deliberately tolerant: a block that
+//! stops making sense ends the walk and what was read so far is returned.
 
 /// One field value: a varint, or a length-delimited block.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

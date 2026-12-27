@@ -97,58 +97,31 @@ There is nothing else to install.
 ### The `direct` backend
 
 This one takes the same lossless audio from the service itself and finishes
-the FLAC in-house. It works through one small program, and `streamrip verify`
-says when it is not there. streamrip looks in three places, in order:
+the FLAC in-house, through the Rust engine (`streamrip-rs`); `streamrip verify`
+says when it is not there. The engine is asked at `$STREAMRIP_RS` when an
+install names it, else `/usr/local/lib/streamrip/streamrip-rs`, else
+`~/.local/share/streamrip/streamrip-rs`. A machine without one fetches this
+release's build for its platform once (`streamrip-rs-<os>-<arch>`), checks it
+against the `SHA256SUMS` published with that release and keeps it at that third
+path; nothing is fetched when it is already there.
 
-- `$STREAMRIP_TOOL`, when an install names it (a package or a container can
-  put it outside anyone's home that way);
-- `/usr/local/lib/streamrip/streamrip`, for a system-wide install;
-- `~/.local/share/streamrip/streamrip`, where `install.sh` builds it.
-
-`install.sh` builds it from `streamrip/client/rip` when `go` is on PATH. When
-it is not, nothing is lost: the first direct track fetches this release's
-build for your platform once (`streamrip-<os>-<arch>`, about 6.5 MB), checks it against the `SHA256SUMS`
-published with that release, and keeps it at the third path. Nothing is fetched
-when the program is already there, and no Go is needed either way — a wheel and
-an sdist carry the Python only.
-
-To build it yourself, for a machine that fetches nothing: `go build -o
-<somewhere>/streamrip ./cmd/streamrip` in `streamrip/client/rip`, and point
-`$STREAMRIP_TOOL` at it. The rest of that directory is the library it uses;
-`./...` builds both.
-
-The same job is also done by the Rust engine (`streamrip-rs`), which takes
-`capture` in front of the same three arguments and brings its own login. It is
-asked at `$STREAMRIP_RS` when an install names it, else
-`/usr/local/lib/streamrip/streamrip-rs`, else
-`~/.local/share/streamrip/streamrip-rs`. Naming the engine is asking for it,
-even where the Go tool is there as well; otherwise the Go tool is the one, and
-the engine stands in on a machine that has no Go build at all.
-
-The tool takes and finishes each track in one pass, fast; streamrip hands it
+The engine takes and finishes each track in one pass, fast; streamrip hands it
 the track and the login, and says its progress.
 
-What it needs is the audio key: one 744-byte state per file, kept in
-`~/.local/share/streamrip/keys`. A state there is a track that comes down with
-nothing playing, and the folder is the only place the engine looks first. Two
-server-side routes were measured and both stay closed: the HTTPS `keymaster`
-answers `code 0, kind 1` for these accounts, and the Access Point's `Key`
-request comes back as command `0xad`, which is not the response librespot's
-protocol describes — a gap in our request, not in Spotify's willingness. So the
-state cannot be asked for; it has to be picked up once, from a client that is
-running (see below), and after that it is a file on disk like any other.
+What it needs is the key state for the file, kept in
+`~/.local/share/streamrip/keys`. With that on disk a track comes down with
+nothing playing; the folder is the first thing the engine looks at, and
+`streamrip keys …` fills or moves it.
 
-For a file that has no state yet, the engine takes it from the running client:
-it starts the track, walks the client's memory with the file's own ciphertext as
-the oracle, and — only if that finds nothing — catches the 24-byte key block the
-client builds at playback start with a breakpoint. That is why a `direct` track
-without a state and without a client ends at "no audio key for file …" (and,
-with `backend = "youtube"`, comes from YouTube Music instead). The client may be
-a flatpak or a native install; nothing in the engine depends on which, and on a
-native one no `pkexec` is involved. Naming a `SOLOIST_API_KEY` and the `soloist`
-backend is the working lossless path without any of this. The login is
-streamrip's too — `streamrip login spotify` also pairs the desktop role the
-lossless endpoints want, and the backend refreshes it itself.
+A file that has no state yet is picked up once from the running client — start
+the track, read the value, keep it — and after that it is a file on disk like
+any other. The client may be a flatpak or a native install; nothing depends on
+which. Without a state and without a running client a `direct` track refuses
+("no audio key for file …"), and with `backend = "youtube"` it comes from
+YouTube Music instead. Naming a `SOLOIST_API_KEY` and the `soloist` backend is
+the other lossless path, and it needs none of this. The login is streamrip's
+too: `streamrip login spotify` pairs the desktop role the lossless endpoints
+want, and the backend refreshes it itself.
 
 ```bash
 streamrip url https://open.spotify.com/album/<album id>
@@ -189,10 +162,8 @@ The Spotify support borrows from a few projects. Thank you:
   official client, which streamrip drives for Spotify's own audio
   (`streamrip/client/soloist.py`).
 - **[librespot](https://github.com/librespot-org/librespot)** (MIT), for the
-  Access Point protocol: the packet layout of the audio-key request, the `0x49`
-  pong and the credential re-login are taken from it (`docs/spotify-lossless.md`,
-  `internal/spot/audiokey.go` in gospot, which is archived under
-   `streamrip_drm_private/99_archive/gospot_2026-12-16`).
+  shape of the client's own protocol: how a session is opened, how the player
+  behaves and how credentials are renewed.
 - **[spotDL](https://github.com/spotDL/spotify-downloader)** (MIT), for the idea
   of taking the metadata from Spotify and the audio from YouTube Music, and of
   looking a track up by ISRC first and then scoring candidates by name, artist,

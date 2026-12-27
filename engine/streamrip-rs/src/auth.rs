@@ -1,13 +1,8 @@
-//! Where our token comes from: our own file first, the old Go tool's second.
+//! Where our token comes from, and nothing here writes.
 //!
-//! Two shapes are read, and nothing here writes: `token.json` (ours, what
-//! `streamrip login spotify` leaves behind) and `gospot/state.json` (the Go
-//! tool's, so an install that had it keeps working without a new login). A
-//! token is an access string plus the moment it was saved; anything else in
-//! either file is ignored.
-//!
-//! The login itself is the Python app's: it holds the client id, the redirect
-//! and the browser. This module only answers "what do we send".
+//! Two shapes are read: `token.json` (what `streamrip login spotify` leaves behind)
+//! and `gospot/state.json`, so an install that had one keeps working. The login
+//! itself is the Python app's; this module only answers "what do we send".
 
 use std::path::PathBuf;
 

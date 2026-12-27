@@ -69,8 +69,8 @@ def locations() -> list[Path]:
     for name in (OVERRIDE, *ALSO_READ):
         if override := os.environ.get(name):
             return [Path(override)]
-    # The last two are the Go tool this replaced: an install from before then
-    # keeps working, and `direct.tool_command()` hands it the argv it expects.
+    # The last two are the tool this replaced: an install from before then keeps
+    # working, and `direct.tool_command()` hands it the argv it expects.
     return [
         SYSTEM,
         _home() / "streamrip-rs",

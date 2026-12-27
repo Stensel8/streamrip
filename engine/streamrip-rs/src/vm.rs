@@ -1,13 +1,8 @@
 //! The interpreter that runs the state program.
 //!
-//! A port of the Go reference's `VM`: a lifted x86 subset over a flat image. It
-//! is not a general emulator — only what the shipped program uses, with exactly
-//! the client's widths: 1/2/4/8-byte operands, high-byte registers, 16-byte
-//! moves, and the flags the program tests.
-//!
-//! The image is one flat buffer (`Layout::fsize` bytes) with the key material at
-//! `keyb`, the arena at `arena`, the argument buffer at `buf`, the status block
-//! at `status`, the TLS block at `tls` and the stack top at `stack_top`.
+//! A lifted x86 subset over a flat image: only the instructions the shipped
+//! program uses, with exactly the client's widths (1/2/4/8-byte operands,
+//! high-byte registers, 16-byte moves, and the flags it tests).
 
 use crate::Error;
 use crate::state::{Body, KIND_I, KIND_R, KIND_T, Layout, Op, Operand, Program};

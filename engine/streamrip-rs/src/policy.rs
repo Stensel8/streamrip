@@ -1,9 +1,7 @@
 //! One HTTP status, and what it means for the request that got it.
 //!
-//! Three outcomes are enough for this crate: `Ok`, `Empty` (200 with nothing
-//! in it — the key side's way of saying "not now"), and `Transient` (retry) or
-//! `Permanent` (do not). Pure functions, no clock, no I/O: every branch is a
-//! test.
+//! `Ok`, `Empty` (200 with nothing in it), `Transient` (retry) or `Permanent` (do
+//! not). Pure functions, no clock, no I/O, so every branch is a test.
 
 /// What an answer means for the policy.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

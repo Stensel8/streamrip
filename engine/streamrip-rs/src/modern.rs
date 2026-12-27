@@ -1,29 +1,9 @@
-//! The current desktop build's cipher: a 16-byte key becomes a 176-byte state,
-//! and that state turns counter blocks into keystream blocks.
+//! The current desktop build's cipher: a 16-byte audio key becomes a 176-byte
+//! state, and that state turns counter blocks into keystream.
 //!
-//! It is AES-128 -- SubBytes, ShiftRows, MixColumns over the AES field, ten
-//! rounds -- with three differences, all measured rather than guessed:
-//!
-//!   * the S-box is the client's own (`SBOX`, 256 bytes);
-//!   * every round ends on `state ^ key ^ ROUND_SALT`, where the salt is
-//!     `0x1c` in all four bytes -- the same byte its key schedule's rcon words
-//!     carry (`RC`, `ROUND_SALT`);
-//!   * the last round skips MixColumns and instead folds the S-box's four
-//!     interleaved columns in by their tails (`TAIL_XOR`, `LAST_SALT`).
-//!
-//! The client keeps the rounds as four 1 KiB lookup tables. Those turn out to
-//! be the four rotations of the AES MixColumns column `(3, 1, 1, 2)` applied to
-//! the S-box, each with a constant tail that folds into one word. So this
-//! module writes the cipher instead of its tables:
-//!
-//! ```text
-//!   key (16 B) -> expand -> state (176 B) = whitening + 10 round keys
-//!   state + counter block -> MixColumns(S(x)) ^ key ^ salts -> 16 B
-//! ```
-//!
-//! Verified byte-for-byte against the client: the tests at the bottom replay a
-//! state captured from it, four of its own counter blocks, and its own key
-//! expansion.
+//! AES-128 in shape, with the client's own S-box, a round salt of `0x1c`, and a
+//! last round that skips MixColumns and folds the S-box columns in by their tails.
+//! Written as the cipher, not as its four lookup tables.
 
 const SBOX: [u8; 256] = [
     0x7f, 0x60, 0x6b, 0x67, 0xee, 0x77, 0x73, 0xd9, 0x2c, 0x1d, 0x7b, 0x37, 0xe2, 0xcb, 0xb7, 0x6a,
@@ -169,7 +149,7 @@ pub fn expand(seed: &[u8]) -> [u8; STATE_LEN] {
 }
 
 /// The client's own path: it hands over the raw key, whose seed words read
-/// big-endian (verified against a capture of the client; NOTES §188).
+/// big-endian (checked against a capture of the client).
 pub fn expand_key(key: &[u8]) -> [u8; STATE_LEN] {
     assert_eq!(key.len(), KEY_LEN, "a key is {} bytes", KEY_LEN);
     let mut seed = [0u8; KEY_LEN];
@@ -259,8 +239,7 @@ mod tests {
         assert_eq!(SBOX[3] ^ TAIL_XOR[3], 0x75);
     }
 
-    /// A state the client itself wrote, from a 16-byte key it was handed
-    /// (gdb capture at its key schedule; NOTES §188).
+    /// A state the client itself wrote, from a 16-byte key it was handed.
     #[test]
     fn expand_key_matches_the_client() {
         assert_eq!(

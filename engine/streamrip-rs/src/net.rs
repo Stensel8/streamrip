@@ -1,19 +1,9 @@
-//! The network side: resolve, download, and the key store — `curl` does the transport.
+//! The network side: resolve, download, and the key store — `curl` does the
+//! transport.
 //!
-//! ```text
-//!   GET  storage-resolve/v2 ...  -> signed CDN URL        (protobuf, no JSON)
-//!   GET  <CDN-URL>               -> the encrypted object
-//!   XOR  keystream(state)        -> FLAC, then trimmed
-//! ```
-//!
-//! The CDN has Cloudflare in front of it and hands `error code: 1010` to a user
-//! agent it does not know, so every curl here gets the client's UA. Requests go
-//! through files rather than pipes: a body of tens of megabytes has no business
-//! being a pipe buffer.
-//!
-//! The key store is one JSON per fid under `~/.local/share/streamrip/keys`. A
-//! state that is already there costs nothing; [`state_or_acquire`] sweeps the
-//! running client for one when it is not.
+//! The CDN answers `error code: 1010` to a user agent it does not know, so every
+//! request carries the client's. The store is one JSON per file id under
+//! `~/.local/share/streamrip/keys`; [`state_or_acquire`] fills in what is missing.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -236,9 +226,9 @@ fn take_url(raw: &[u8], at: usize) -> Option<(usize, String)> {
 }
 
 /// Every `https://…` in the protobuf reply from storage-resolve, in the order
-/// the service wrote them. The reply carries one per CDN host (a Cloudflare
-/// host and a Google one, on the day this was measured, §237): a host that is
-/// unreachable from here is not a failed download when the next one answers.
+/// the service wrote them. The reply carries one per CDN host (a Cloudflare host
+/// and a Google one, as measured): a host that is unreachable from here is not a
+/// failed download when the next one answers.
 fn urls_from_resolve(raw: &[u8]) -> Vec<String> {
     let mut urls: Vec<String> = Vec::new();
     let mut at = 0;
@@ -317,14 +307,10 @@ pub fn range_at(url: &str, n: usize) -> Result<Vec<u8>> {
     Ok(rep.body[..n].to_vec())
 }
 
-/// The first `n` bytes of a file id whatever format it is: the resolve
-/// endpoint answers 404 for a format a file id does not have, so a caller that
-/// only knows the id has to ask. Lossless first, then the Ogg ladder, because
-/// that is the order a download wants them; a 404 costs nothing.
-/// The same, at the formats the caller expects first. The order matters: a
-/// resolve for a lossless format answers with the lossless CDN host, and a
-/// Range on that host for an Ogg file id is a 404, so "the first resolve that
-/// answers" is not the same as "the format this id has".
+/// The first `n` bytes of a file id, at the formats the caller expects first: a
+/// resolve for a lossless format answers with the lossless CDN host, and a Range
+/// on that host for an Ogg file id is a 404. So the caller names the order, and a
+/// 404 costs nothing.
 pub fn range_head_any(fid: &str, n: usize, prefer: &[u64]) -> Result<Vec<u8>> {
     let mut first: Option<Error> = None;
     let mut order: Vec<u64> = prefer.to_vec();
@@ -495,7 +481,7 @@ pub fn store_merge(fid: &str, pairs: &[(&str, String)]) -> Result<()> {
 /// material that produce it. The second form is nine hundred bytes lighter and is
 /// what a live capture yields most often, so it is expanded here rather than
 /// treated as a different kind of knowledge: `expand_key24` is the client's own
-/// machine and has been verified byte for byte against stored states (NOTES §87).
+/// machine, checked against states it kept.
 pub fn state_for(fid: &str) -> Result<Vec<u8>> {
     if let Some(hex) = store_field(fid, "state") {
         return hex_decode(&hex)
@@ -516,8 +502,8 @@ pub fn state_for(fid: &str) -> Result<Vec<u8>> {
 /// client is swept once for it — free and silent, and it works whenever the
 /// client has that track loaded. Only when that comes up empty and `may_play`
 /// is set does the track get started in the client, which is the audible part:
-/// a state appears in the client's memory while it downloads a track, and a
-/// track nobody has played has no state anywhere (NOTES §85, §88).
+/// a state appears in the client's memory while it downloads a track, and a track
+/// nobody has played has no state anywhere.
 pub fn state_or_acquire(track: &str, fid: &str, format: u64, may_play: bool) -> Result<Vec<u8>> {
     if let Ok(state) = state_for(fid) {
         return Ok(state);
@@ -549,12 +535,11 @@ pub fn state_or_acquire(track: &str, fid: &str, format: u64, may_play: bool) -> 
     if !may_play {
         return Err(Error::new("the client holds no state for it"));
     }
-    // Start the track and keep sweeping while it plays: the state exists in
-    // the client's memory for as long as the file is open, and a sweep costs
-    // nothing but time. This used to go straight to a breakpoint on the record
-    // dispatcher, which a client is free to die on — measured on 27 Dec: a
-    // gdb attach sometimes takes the whole client with it, and then the play
-    // that was supposed to build the record never happens.
+    // Start the track and keep sweeping while it plays: the state lives in the
+    // client's memory for as long as the file is open, and a sweep costs nothing
+    // but time. The breakpoint route comes after, because attaching a debugger can
+    // take the client down with it — and then the play that was meant to build the
+    // record never happens.
     crate::client::start(track)?;
     for attempt in 0..SWEEP_ROUNDS {
         std::thread::sleep(SWEEP_GAP);
@@ -867,9 +852,9 @@ mod tests {
 
     #[test]
     fn both_cdn_hosts_come_out_in_order() {
-        // The shape of a real answer (§237): two hosts, one URL each, the
-        // lengths of the protobuf fields around them, and the same url twice
-        // must not be handed out twice.
+        // The shape of a real answer: two hosts, one URL each, the lengths of
+        // the protobuf fields around them, and the same url twice must not be
+        // handed out twice.
         let mut raw: Vec<u8> = Vec::new();
         raw.extend_from_slice(b"\x08\x00\x12\x95\x01");
         raw.extend_from_slice(
