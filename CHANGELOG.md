@@ -5,6 +5,8 @@ upstream issues and pull requests.
 
 ## Unreleased
 
+## 2.9.4
+
 The client stops being a prerequisite and becomes a source: what it knows once, the store keeps.
 
 - fix: the resolve answer lists a URL per CDN host, and the engine now walks them all instead of only the first, so a host that will not answer is skipped rather than ending the download
