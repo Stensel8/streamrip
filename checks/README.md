@@ -11,6 +11,7 @@ python checks/run.py live        # real accounts; or: live tidal qobuz
 python checks/run.py install     # CI's installer job, on a copy of this checkout
 python checks/run.py container   # CI's image build and smoke test (podman or docker)
 python checks/run.py nix         # CI's `nix flake check`
+python checks/run.py client      # what Spotify ships vs the client this engine pins
 python checks/run.py all
 ```
 

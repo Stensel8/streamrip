@@ -27,6 +27,17 @@ SILENCE = Path(__file__).parent / "silence.flac"
 
 
 def _config():
+    """A config whose desktop role is paired, as `streamrip login spotify` leaves
+    it: every call of the tool is handed that token."""
+    config = Config.defaults()
+    spotify = config.session.spotify
+    spotify.desktop_access_token = "DESKTOP-1"
+    spotify.desktop_token_expiry = time.time() + 3600
+    return config
+
+
+def _unpaired_config():
+    """A config with no desktop login at all."""
     return Config.defaults()
 
 
@@ -164,6 +175,25 @@ def test_a_track_the_tool_refuses_is_refused_once(direct, tmp_path, monkeypatch)
     assert TRACK in backend.refused
     with pytest.raises(NonStreamableError, match="already refused"):
         backend.capture(URI, 0.25, out, lambda n: None)
+
+
+def test_a_missing_state_is_told_where_one_comes_from(direct, tmp_path, monkeypatch):
+    """The engine's line stays, and the way out of it is added: a bundle can be
+    imported, which is quicker and quieter than one play of the track."""
+    _config, backend, log = direct
+    _installed(
+        monkeypatch,
+        _tool(
+            tmp_path / "rip",
+            log,
+            "sys.stderr.write('FLAC16: no state for fid abc (nobody played it)\\n')\n"
+            "sys.exit(1)\n",
+        ),
+    )
+    with pytest.raises(NonStreamableError) as refused:
+        backend.capture(URI, 0.25, tmp_path / "t.flac", lambda n: None)
+    assert "no state for fid abc" in str(refused.value)
+    assert "keys import" in str(refused.value)
 
 
 def test_a_tool_that_says_nothing_is_reported_by_its_exit_code(

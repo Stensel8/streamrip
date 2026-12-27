@@ -7,6 +7,7 @@
     python checks/run.py install    CI's installer job, on a copy of this checkout
     python checks/run.py container  CI's image build and smoke test (podman or docker)
     python checks/run.py nix        CI's `nix flake check` (it only sees files git tracks)
+    python checks/run.py client     what Spotify ships, against the build this engine pins
     python checks/run.py all        all of it
 
 Any python and any folder will do: the script runs itself in the project's environment with uv.
@@ -87,6 +88,12 @@ def command(name: str, args: list, cwd: Path = ROOT) -> bool:
     print(f"\n$ {' '.join(map(str, args))}", flush=True)
     code = subprocess.run(args, cwd=cwd, check=False).returncode
     return record(name, f"exit code {code}" if code else None)
+
+
+def client():
+    from client_version import client as run
+
+    run(record)
 
 
 def offline():
@@ -355,6 +362,7 @@ def main(argv: list[str]):
     what, extra = (argv[0], argv[1:]) if argv else ("", [])
     steps = {
         "offline": offline,
+        "client": client,
         "login": login,
         "install": install,
         "container": container,

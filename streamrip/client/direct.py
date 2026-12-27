@@ -4,12 +4,13 @@ Where the `soloist` backend plays a track on a sound server and records what
 comes out, the `direct` backend takes the track's file from Spotify's own
 service and turns it into the track's FLAC with the user's key material.
 
-The work itself is one small tool the installer builds (`client/rip`, in Go):
-streamrip hands it the track, the login and the key material, and it takes
-the file and finishes it in one pass, reporting its progress as it goes. The
-tables it works from, and the key material it has worked out, are its own,
-so it needs nothing beside it. Without the tool -- no Go at the install --
-the backend is off, and the audio is YouTube Music's.
+The work itself is the Rust engine in `engine/streamrip-rs`, which this project
+builds for every platform and attaches to each release as
+`streamrip-rs-<os>-<arch>`: streamrip hands it the track and a path, and it
+takes the file and finishes it in one pass, reporting its progress as it goes.
+The tables it works from, and the key material it has worked out, are its own,
+so it needs nothing beside it. Without that engine the backend is off, and the
+audio is YouTube Music's.
 """
 
 from __future__ import annotations
@@ -24,14 +25,32 @@ lazy from collections.abc import Callable
 from streamrip.exceptions import NonStreamableError
 
 from . import riptool
+lazy from .. import rustbridge
 lazy from ..rip.spotify_login import desktop_token
 lazy from .downloadable import flac_estimate
 
 
 def tool_ready() -> bool:
-    """Whether the tool is on this machine, in any place it may be: built by
-    the installer, put there by a package, or fetched once by `riptool`."""
-    return riptool.path() is not None
+    """Whether a tool is on this machine, in any place it may be: built by the
+    installer, put there by a package, fetched once by `riptool`, or the Rust
+    engine (`streamrip-rs`), which does the same job with `capture` in front."""
+    return riptool.path() is not None or rustbridge.path() is not None
+
+
+def tool_command() -> list[str] | None:
+    """How the direct tool is started: the argv, before track and path.
+
+    The engine takes the track, the duration and the out path behind `capture`.
+    The Go tool that used to do this job is archived (it lived in `client/rip`), so
+    a binary still lying around from an older install is only a last resort; the
+    same three arguments mean the same thing to both.
+    """
+    engine = rustbridge.path()
+    if engine is not None:
+        return [str(engine), "capture"]
+    if (tool := riptool.path()) is not None:
+        return [str(tool)]
+    return None
 
 
 class DirectBackend:
@@ -49,6 +68,9 @@ class DirectBackend:
         # Keeps a refreshed desktop login in place (state.toml), when the
         # whole config is at hand; without it the refresh lives this run.
         self._save = save or (lambda **values: None)
+        # The desktop role's token, worked out once per process: every call of
+        # the tool gets it, and a refresh is written back only once.
+        self._login: str | None = None
         # Track ids this process already refused: asking again is not on.
         self.refused: set[str] = set()
         # One track at a time, like the soloist backend: the lossless
@@ -60,7 +82,7 @@ class DirectBackend:
 
     @property
     def supported(self) -> bool:
-        """Whether the tool the installer builds is there."""
+        """Whether the tool this platform's release carries is here."""
         return tool_ready()
 
     def paired(self) -> bool:
@@ -92,22 +114,68 @@ class DirectBackend:
     def _refuse(self, track_id: str, reason: str) -> NonStreamableError:
         return NonStreamableError(f"[direct] {reason}")
 
+    def login(self) -> str:
+        """The desktop role's token: one login, handed to every call of the tool.
+
+        The engine asks for it as `$STREAMRIP_TOKEN`; the archived Go tool asked
+        for `$STREAMRIP_SPOTIFY_TOKEN`. Both are set, so neither entrance needs a
+        store of its own that could drift away from the one the person set up.
+        """
+        if self._login is None:
+            self._login = desktop_token(self.config, self._save)
+        return self._login
+
     # --- the tool ----------------------------------------------------------------
 
     def _take(
         self, track_id: str, duration_s: float, out_path: Path, report, stop
     ) -> None:
-        """Run the tool on the track: it says its progress on the way, and
-        one clear line when it refuses."""
-        tool = riptool.ensure()
-        if tool is None:
-            raise self._refuse(track_id, "the tool is not on this machine")
-        env = {
-            **os.environ,
-            "STREAMRIP_SPOTIFY_TOKEN": desktop_token(self.config, self._save),
-        }
+        """Run the engine on the track: it reports as it goes and says one clear
+        line when it refuses.
+
+        The engine finds the key material itself — from its own store, or by
+        sweeping the running client while it plays the track — so there is
+        nothing to prepare and nothing to retry here.
+        """
+        returncode, why = self._run_tool(track_id, duration_s, out_path, report, stop)
+        if returncode == 0:
+            return
+        if why:
+            raise NonStreamableError(self._one_line(why))
+        raise NonStreamableError(f"[direct] the tool exited with {returncode}")
+
+    @staticmethod
+    def _one_line(reason: str) -> str:
+        """The engine's refusal, and where a state comes from when that is what
+        is missing: the store can be filled from a bundle, which is quicker and
+        quieter than letting the client play the track once."""
+        if "no state for fid" not in reason:
+            return f"[direct] {reason}"
+        return (
+            f"[direct] {reason} — a state belongs to one file id: this track's "
+            "16-bit and 24-bit files each need their own. `streamrip keys "
+            "import` a bundle, or let the client play the track once"
+        )
+
+    def _run_tool(
+        self, track_id: str, duration_s: float, out_path: Path, report, stop
+    ) -> tuple[int, str]:
+        """One run of the tool: its exit code and the last line it said."""
+        argv = tool_command()
+        if argv is None:
+            # Only a fetched tool can appear later; the engine is installed.
+            fetched = riptool.ensure()
+            if fetched is None:
+                raise self._refuse(track_id, "the tool is not on this machine")
+            argv = [str(fetched)]
+        # One login serves both entrances: the engine asks for `$STREAMRIP_TOKEN`
+        # and the archived Go tool for `$STREAMRIP_SPOTIFY_TOKEN`. Handing it to
+        # the engine instead of letting it read a store of its own is what keeps
+        # one login per person instead of two that drift apart.
+        token = self.login()
+        env = {**os.environ, "STREAMRIP_TOKEN": token, "STREAMRIP_SPOTIFY_TOKEN": token}
         process = subprocess.Popen(
-            [str(tool), track_id, str(duration_s), str(out_path)],
+            [*argv, track_id, str(duration_s), str(out_path)],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
             env=env,
@@ -138,11 +206,7 @@ class DirectBackend:
             process.kill()
             process.wait()
             raise
-        if process.returncode == 0:
-            return
-        if why:
-            raise NonStreamableError(f"[direct] {why}")
-        raise NonStreamableError(f"[direct] the tool exited with {process.returncode}")
+        return process.returncode, why
 
     def _check_stop(self, stop) -> None:
         if stop and stop.is_set():

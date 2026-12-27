@@ -31,7 +31,7 @@ def release(monkeypatch, tmp_path):
     monkeypatch.setattr(riptool, "RELEASES", (REF,))
     monkeypatch.setattr(riptool, "SYSTEM", tmp_path / "system" / "streamrip")
     monkeypatch.setattr(riptool, "ASSETS", {(sys.platform, platform.machine()): ASSET})
-    return tmp_path / "home" / "streamrip"
+    return tmp_path / "home" / "streamrip-rs"
 
 
 # --- where it may be ----------------------------------------------------------
@@ -47,6 +47,7 @@ def test_the_tool_is_asked_where_a_package_would_put_it(monkeypatch, tmp_path):
     # before the rename keeps working without fetching anything.
     assert riptool.locations() == [
         tmp_path / "system" / "streamrip",
+        tmp_path / "home" / "streamrip-rs",
         tmp_path / "home" / "streamrip",
         tmp_path / "home" / "rip" / "rip",
     ]

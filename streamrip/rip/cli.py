@@ -42,7 +42,7 @@ from .playlist_cli import playlist
 from .stopping import terminate
 
 # Only the commands that run need these: --help and --version do not.
-lazy from .. import db
+lazy from .. import db, keystore
 lazy from ..config import Config, expand_home, reset_file, set_user_defaults
 lazy from ..console import console, err_console, plural
 lazy from ..exceptions import (
@@ -722,6 +722,76 @@ def config_path(ctx):
     script can use it."""
     config_path = ctx.obj["config_path"]
     click.echo(config_path)
+
+
+@rip.group()
+def keys():
+    """The states that let a track come down with nothing playing.
+
+    One state per audio file, kept where the engine reads it. A state is the
+    same value for everybody, so a bundle of them is one small JSON file that
+    can be handed over and imported on another machine: no client, no play, no
+    key request.
+    """
+
+
+@keys.command("list")
+def keys_list():
+    """Say what the store holds, and how much of it needs nothing running."""
+    held = keystore.entries()
+    if not held:
+        console.print(f"Nothing yet: {keystore.store_dir()} is empty.")
+        return
+    table = Table("File id", "State", "Record", "Source", title="Key store")
+    for entry in held:
+        table.add_row(
+            entry.fid[:16],
+            "state" if entry.state else "\u2014",
+            "record" if entry.record else "\u2014",
+            entry.source or "\u2014",
+        )
+    console.print(table)
+    # A state is what the engine decrypts with; a record alone is not enough,
+    # so the two are counted apart instead of one "usable" that promises more
+    # than the store can keep (§237).
+    ready = sum(1 for entry in held if entry.state)
+    records = sum(1 for entry in held if entry.record)
+    console.print(
+        f"{plural(len(held), 'file id')}: {ready} with a state "
+        f"(they come down with nothing playing), "
+        f"{records} with a record, {len(held) - ready} without a state."
+    )
+
+
+@keys.command("export")
+@click.argument("path", required=False, type=click.Path(dir_okay=False, path_type=Path))
+def keys_export(path):
+    """Write the store as one bundle: the states to hand to someone else.
+
+    Without a path, or with `-`, the bundle goes to stdout, so a redirect works
+    and nothing has to be cleaned up if it is only being looked at.
+    """
+    text = keystore.bundle_text() + "\n"
+    if path is None or str(path) == "-":
+        click.echo(text, nl=False)
+        return
+    path.write_text(text)
+    shared = sum(1 for entry in keystore.entries() if entry.state)
+    console.print(f"Wrote {plural(shared, 'state')} to {path}.")
+
+
+@keys.command("import")
+@click.argument("path", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+def keys_import(path):
+    """Add the states of a bundle to this machine's store."""
+    try:
+        result = keystore.import_bundle(path.read_text())
+    except ValueError as error:
+        raise click.ClickException(str(error)) from error
+    line = f"{plural(result.added, 'state')} added, {result.updated} updated"
+    if result.skipped:
+        line += f", {result.skipped} skipped"
+    console.print(line + ".")
 
 
 @rip.group()
