@@ -1,6 +1,6 @@
 [project]
 name = "streamrip"
-version = "2.8.6"
+version = "2.9.3"
 description = "Your music library, wherever you go. streamrip downloads from Qobuz, Tidal, Deezer, SoundCloud and Spotify, and moves your playlists between Spotify, Tidal and CSV."
 authors = [{ name = "nathom", email = "nathanthomas707@gmail.com" }]
 maintainers = [{ name = "Stensel8", email = "stentijhuis@protonmail.com" }]
@@ -94,9 +94,9 @@ required-version = ">=0.13"
 [tool.uv.build-backend]
 # The package is streamrip/ at the top of the checkout, not under src/.
 module-root = ""
-# The Go tool (client/rip) is source for install.sh to build, not package
-# data: a wheel carries Python only.
-source-exclude = ["client/rip"]
+# The Rust engine (engine/streamrip-rs) is built by CI and attached to a
+# release, not package data: a wheel carries Python only.
+source-exclude = ["engine"]
 
 [tool.ruff]
 target-version = "py315"

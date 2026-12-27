@@ -20,29 +20,67 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false  # a release builds from nothing a cache could alter
-      # The runner has no Go of its own; the tool is built here, so it brings
-      # the same patch the image ships.
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: "1.27.5"
       - run: uv build
-      # The direct backend's tool, for every platform it runs on: one static
-      # binary each, no cgo, named like everything else this project ships, and
-      # the sums the fetch checks them against. Go is
-      # on the runner; `go 1.27` in go.mod fetches that toolchain itself.
-      - name: Build the tool
+      - name: Attach the wheel and sdist to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG_NAME" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+
+  # The engine of the direct backend, on the platform it is for: no cross
+  # toolchain has to be brought along, and a macOS build stays a macOS build.
+  # Each leg puts its own binary on the release; `sums` writes the one file the
+  # Python side checks the fetch against.
+  tool:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest,    target: x86_64-unknown-linux-gnu,  name: streamrip-rs-linux-amd64 }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, name: streamrip-rs-linux-arm64 }
+          - { os: macos-14,         target: aarch64-apple-darwin,      name: streamrip-rs-darwin-arm64 }
+          - { os: macos-13,         target: x86_64-apple-darwin,       name: streamrip-rs-darwin-amd64 }
+          - { os: windows-latest,   target: x86_64-pc-windows-msvc,    name: streamrip-rs-windows-amd64.exe }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+      - run: cargo build --locked --release --manifest-path engine/streamrip-rs/Cargo.toml --target ${{ matrix.target }}
+      - name: Name it like everything else here
+        shell: bash
         run: |
           set -euo pipefail
           mkdir -p dist
-          for target in linux/amd64 linux/arm64 darwin/arm64 darwin/amd64 windows/amd64; do
-            goos="${target%/*}" goarch="${target#*/}"
-            name="streamrip-${goos}-${goarch}"
-            [ "$goos" = windows ] && name="$name.exe"
-            (cd streamrip/client/rip && GOTOOLCHAIN=go1.27.5 CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" \
-              go build -trimpath -ldflags="-s -w" -o "$PWD/../../../dist/$name" ./cmd/streamrip)
-          done
-          (cd dist && sha256sum streamrip-linux-* streamrip-darwin-* streamrip-windows-* > SHA256SUMS && cat SHA256SUMS)
+          built="engine/streamrip-rs/target/${{ matrix.target }}/release/streamrip-rs"
+          if [ -f "$built.exe" ]; then built="$built.exe"; fi
+          cp "$built" "dist/${{ matrix.name }}"
+          ls -l "dist/${{ matrix.name }}"
+      - name: Attach the engine to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG_NAME" "dist/${{ matrix.name }}" --clobber --repo "$GITHUB_REPOSITORY"
 
+  # The sums file streamrip fetches the engine against, written after every leg
+  # has put its binary up: one place, so it cannot be half written.
+  sums:
+    needs: [tool]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write SHA256SUMS for every engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist && cd dist
+          gh release download "$TAG_NAME" --pattern 'streamrip-rs-*' --repo "$GITHUB_REPOSITORY"
+          sha256sum streamrip-rs-* > SHA256SUMS
+          cat SHA256SUMS
+          gh release upload "$TAG_NAME" SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}

@@ -1,6 +1,12 @@
 # Builds the wheel and sdist for a published opencommit.eu release and
 # attaches them to it, as .github/workflows/release.yml does on GitHub. The
 # update check offers the wheel of whichever of the two answers.
+#
+# The tool of the direct backend is the Rust engine in engine/streamrip-rs, and
+# it is built here too: opencommit.eu has Linux runners only, so this host
+# carries the two Linux legs (the x86_64 runner and the pi) and macOS and
+# Windows stay GitHub's. `riptool` asks GitHub first and this host second, so a
+# release here that carries one binary fewer is a fallback, not a break.
 name: Release
 
 on:
@@ -18,28 +24,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false  # a release builds from nothing a cache could alter
-      # The runner has no Go of its own; the tool is built here, so it brings
-      # the same patch the image ships.
-      - uses: https://opencommit.eu/actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: "1.27.5"
       - run: uv build
-      # The direct backend's tool, for every platform it runs on: one static
-      # binary each, no cgo, named like everything else this project ships, and
-      # the sums the fetch checks them against. Go is
-      # on the runner; `go 1.27` in go.mod fetches that toolchain itself.
-      - name: Build the tool
-        run: |
-          set -euo pipefail
-          mkdir -p dist
-          for target in linux/amd64 linux/arm64 darwin/arm64 darwin/amd64 windows/amd64; do
-            goos="${target%/*}" goarch="${target#*/}"
-            name="streamrip-${goos}-${goarch}"
-            [ "$goos" = windows ] && name="$name.exe"
-            (cd streamrip/client/rip && GOTOOLCHAIN=go1.27.5 CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" \
-              go build -trimpath -ldflags="-s -w" -o "$PWD/../../../dist/$name" ./cmd/streamrip)
-          done
-          (cd dist && sha256sum streamrip-linux-* streamrip-darwin-* streamrip-windows-* > SHA256SUMS && cat SHA256SUMS)
 
       - name: Attach to the release
         shell: bash
@@ -56,9 +41,99 @@ jobs:
             existing="$(curl --silent --show-error --fail-with-body --header "$auth" "$api" \
               | jq --arg name "$name" '.[] | select(.name == $name) | .id')"
             for id in $existing; do
-              curl --silent --show-error --fail-with-body --request DELETE --header "$auth" "$api/$id"
+              curl --silent --show-error --fail-with-body --request DELETE --header "$auth" \
+                "$api/$id"
             done
             curl --silent --show-error --fail-with-body --output /dev/null --header "$auth" \
               --form "attachment=@$file" "$api?name=$name"
             echo "attached $name"
           done
+
+  # The engine, on the platform it is for: no cross toolchain has to be brought
+  # along, and the pi is an arm64 machine that already runs this project's arm64
+  # tests. A leg that cannot build is one missing file, not a failed release.
+  engine:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runs-on: ubuntu-latest, target: x86_64-unknown-linux-gnu,  name: streamrip-rs-linux-amd64 }
+          - { runs-on: pi,            target: aarch64-unknown-linux-gnu, name: streamrip-rs-linux-arm64 }
+    runs-on: ${{ matrix.runs-on }}
+    timeout-minutes: 30
+    steps:
+      - uses: https://opencommit.eu/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+      - run: >-
+          cargo build --locked --release
+          --manifest-path engine/streamrip-rs/Cargo.toml
+          --target ${{ matrix.target }}
+      - name: Name it like everything else here
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          built="engine/streamrip-rs/target/${{ matrix.target }}/release/streamrip-rs"
+          cp "$built" "dist/${{ matrix.name }}"
+          ls -l "dist/${{ matrix.name }}"
+      - name: Attach the engine to the release
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ github.event.release.id }}
+          NAME: ${{ matrix.name }}
+        run: |
+          set -euo pipefail
+          api="$GITHUB_SERVER_URL/api/v1/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets"
+          auth="Authorization: token $TOKEN"
+          existing="$(curl --silent --show-error --fail-with-body --header "$auth" "$api" \
+            | jq --arg name "$NAME" '.[] | select(.name == $name) | .id')"
+          for id in $existing; do
+            curl --silent --show-error --fail-with-body --request DELETE --header "$auth" "$api/$id"
+          done
+          curl --silent --show-error --fail-with-body --output /dev/null --header "$auth" \
+            --form "attachment=@dist/$NAME" "$api?name=$NAME"
+          echo "attached $NAME"
+
+  # The sums file streamrip fetches an engine against, written after both legs
+  # have put their binary up: one place, so it cannot be half written. It names
+  # only what this host carries; a platform it does not name is asked of GitHub.
+  sums:
+    needs: engine
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Write SHA256SUMS for every engine this host carries
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ github.event.release.id }}
+        run: |
+          set -euo pipefail
+          api="$GITHUB_SERVER_URL/api/v1/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets"
+          auth="Authorization: token $TOKEN"
+          mkdir -p dist && cd dist
+          for name in streamrip-rs-linux-amd64 streamrip-rs-linux-arm64; do
+            id="$(curl --silent --show-error --fail-with-body --header "$auth" "$api?name=$name" \
+              | jq --arg n "$name" -r '.[]? | select(.name == $n) | .id' | head -1)"
+            if [ -z "$id" ]; then
+              echo "not on this release: $name"
+              continue
+            fi
+            curl --silent --show-error --fail-with-body --location --header "$auth" \
+              --output "$name" \
+              "$GITHUB_SERVER_URL/api/v1/repos/$GITHUB_REPOSITORY/releases/assets/$id"
+          done
+          sha256sum streamrip-rs-linux-* > SHA256SUMS
+          cat SHA256SUMS
+          existing="$(curl --silent --show-error --fail-with-body --header "$auth" "$api" \
+            | jq '.[] | select(.name == "SHA256SUMS") | .id')"
+          for id in $existing; do
+            curl --silent --show-error --fail-with-body --request DELETE --header "$auth" "$api/$id"
+          done
+          curl --silent --show-error --fail-with-body --output /dev/null --header "$auth" \
+            --form "attachment=@SHA256SUMS" "$api?name=SHA256SUMS"
+          echo "attached SHA256SUMS"

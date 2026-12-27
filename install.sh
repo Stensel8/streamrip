@@ -48,19 +48,17 @@ else
 fi
 # QuickJS-ng, which yt-dlp reads YouTube with: fetched now, not at the first download.
 echo "QuickJS-ng: $("$venv_path/bin/python" -c 'from streamrip.client.quickjs import quickjs; print(quickjs() or "could not be fetched")')"
-# The direct backend's tool: built now, when Go is around, so nothing has to
-# be fetched later. Without it streamrip fetches this release's build on the
-# first direct track.
+# The direct backend's tool is the Rust engine (`streamrip-rs`), which this
+# install does not build: it is fetched on the first direct track, or named
+# with STREAMRIP_RS. There is no Go build here any more.
 tool_dir="$HOME/.local/share/streamrip"
-if command -v go >/dev/null 2>&1; then
-    mkdir -p "$tool_dir"
-    if (cd "$script_dir/streamrip/client/rip" && GOTOOLCHAIN=go1.27.5 go build -trimpath -ldflags="-s -w" -o "$tool_dir/streamrip" ./cmd/streamrip); then
-        echo "The direct tool: $tool_dir/streamrip"
-    else
-        echo "The direct tool: the build failed -- the first direct track fetches it then"
-    fi
+mkdir -p "$tool_dir"
+if command -v streamrip-rs >/dev/null 2>&1; then
+    echo "The direct tool: $(command -v streamrip-rs)"
+elif [ -n "${STREAMRIP_RS:-}" ] && [ -x "${STREAMRIP_RS}" ]; then
+    echo "The direct tool: $STREAMRIP_RS"
 else
-    echo "The direct tool: not built (no Go found) -- the first direct track fetches it then"
+    echo "The direct tool: the Rust engine -- fetched on the first direct track"
 fi
 echo
 # A script run via `bash` or `curl | bash` executes in a child process, so it
