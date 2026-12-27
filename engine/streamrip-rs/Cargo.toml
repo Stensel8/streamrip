@@ -1,0 +1,23 @@
+[package]
+name = "streamrip-rs"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.87"
+description = "Headless Spotify lossless ripper: key state, d-chain, keystream, FLAC trim"
+
+[[bin]]
+name = "streamrip-rs"
+path = "src/main.rs"
+
+[lib]
+name = "streamrip_rs"
+path = "src/lib.rs"
+
+# The lifted block function wraps on overflow exactly like the client's
+# arithmetic and like the Go reference; overflow checks would turn that into a
+# panic and hide a real divergence.
+[profile.dev]
+overflow-checks = false
+
+[profile.release]
+overflow-checks = false

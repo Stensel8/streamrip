@@ -1,0 +1,29 @@
+//! Take a 744-byte state as it is and show what its keystream does to the first
+//! bytes of an object: the shortest check of a state that came from elsewhere.
+//!
+//!     ks <state-hex> <ciphertext-file> [bytes]
+
+fn hex(s: &str) -> Vec<u8> {
+    (0..s.len() / 2)
+        .map(|i| u8::from_str_radix(&s[i * 2..i * 2 + 2], 16).unwrap())
+        .collect()
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let state = hex(&args[0]);
+    let ct = std::fs::read(&args[1]).expect("ciphertext");
+    let n: usize = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(16);
+    let stream = streamrip_rs::keystream::bytes_from_state(&state, n).expect("keystream");
+    let plain: Vec<u8> = stream
+        .iter()
+        .zip(ct.iter())
+        .take(n)
+        .map(|(k, c)| k ^ c)
+        .collect();
+    println!(
+        "plain  {}  {:?}",
+        streamrip_rs::hex(&plain),
+        String::from_utf8_lossy(&plain[..4.min(plain.len())])
+    );
+}
