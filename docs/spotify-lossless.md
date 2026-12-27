@@ -1,3 +1,9 @@
+> **Historical.** This page describes gospot, the Go tool that did this job until the
+> Rust engine (`streamrip-rs`, `src/net.rs`) took it over. gospot is
+> archived under `streamrip_drm_private/99_archive/gospot_2026-12-16` and nothing here is
+> built or shipped any more. The measurements below are still the reference for the
+> protocol; for the current route read the engine's own module docs in `engine/streamrip-rs/src`.
+
 # Lossless Spotify through gospot (no client, no extra info)
 
 `streamrip/client/rip/gospot.go` wires the client-free download path in as an
@@ -92,8 +98,57 @@ each bit flip breaks the redundancy, while every valid encoding of the same
 per-file payload lands on the same state. The key block is therefore not a unique
 input, and the payload itself is produced by the KDF inside the client — not by
 the playplay answer. Hence: a per-file capture, never a public derivation.
-The state stays a per-file capture — which is exactly why `keys.go` exists and
-why the tool refuses instead of guessing.
+
+Two later measurements close the last door on that. The first is a **matched**
+pair, which the earlier corpus could not offer: the playplay answer and the
+audio of that **same** play (caught behind a local proxy) were run against a
+file whose state was already known, and no derivation from
+answer to state fits — not the answer's first field, not `unplayplay(key, fid)`,
+not its intermediate, not XOR with the session key, not md5/sha256 of either,
+and not the 20-byte answer as the machine's input. The second is the obverse: a
+**new** play of a file that was already in the store produced a different
+24-byte block (the client had it on a different slot of its keystream that
+session) and the **byte-identical** 744-byte state. The block varies, the state
+does not: it is a property of the file, which is why one capture per file is
+enough forever, and why the tool refuses instead of guessing when the store has
+no entry for a file and no client is running to borrow one from.
+
+### The store: one state per file, and it is shareable
+
+The state is per file, not per play, and that is what makes it worth keeping.
+Seventy plays of one file (Numb, file id `4785d060…`) gave **seventy different
+24-byte key blocks, one byte-identical playplay answer and exactly one state**
+(measured with the engine's own expander). The eight bytes behind the first
+sixteen are a per-play mask the client mixes in — the corpus calls it `eph` —
+so they neither come from the playplay answer nor have to be recovered: with
+`eph` zeroed the same state comes out.
+
+Minting one for a file that has none now has two routes, and the cheap one
+comes first. The engine starts the track (over MPRIS, which works the same for a
+flatpak and for a native install) and then walks the client's memory, letting
+the file's own ciphertext decide which 744-byte window is the state. Only when
+that finds nothing does it fall back to a breakpoint on the client's key
+dispatcher and the one 24-byte block a play builds. That fallback earns its
+place: a debugger attach makes this client die now and then, so it is the second
+choice, not the first, and the engine now says what gdb said when a capture
+misses instead of reporting only that it missed.
+
+A state on disk is therefore a download with nothing running:
+`capture` reports `no state for fid …` only when there is none, and two runs
+with the client explicitly paused (MPRIS `Paused` before and after) produced
+30,964,201 and 24,545,364 bytes of FLAC in 3.2 s and 8.2 s.
+
+Because the value is the same for everybody, the store travels:
+
+    streamrip keys list                 # what is here, and what needs no client
+    streamrip keys export keys.json     # states only, one small JSON
+    streamrip keys import keys.json     # add them to this machine
+
+The store is the engine's own folder (`~/.local/share/streamrip/keys/<file
+id>.json`), and an entry is only offered as usable when it really is one: the
+744-byte states carry the client's two marker bytes at `0x0e`, and the memory
+dumps that an old sweep left behind (prose, JSON fragments) do not — those are
+listed, never exported, and never used.
 
 ## Verifying a rip
 
@@ -154,10 +209,15 @@ passes and `kind 1` never does. So the order in `gospot get` is:
 key state on disk -> key service -> playplay answer -> HLS AAC 256
 ```
 
-The key service step is fully implemented and verified up to the service's
-answer: it logs `key service: key service refused the audio key (code 0, kind 1)`
-and the chain carries on. On an account that the service still serves, that step
-replaces both the client and the stored state.
+The key service is no longer the wall it was: asked over HTTPS with a
+device-code token it answers, and its answer is 16 bytes plus a 4-byte tail. The
+tail only depends on the file id, the sixteen bytes change with the request, and
+the routine that used to unwrap an answer of sixteen bytes does not turn this
+one into a key that decrypts — so the chain still carries on with the state on
+disk, and the unwrap is the open question rather than the refusal. What the
+service says no to, it says no to for a reason worth logging: a request without
+a bearer of the streaming role is refused as unauthenticated, a stale client
+token is a bad request, and a made-up request nonce is a server error.
 
 ### What the other clients know
 

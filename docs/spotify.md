@@ -117,18 +117,36 @@ To build it yourself, for a machine that fetches nothing: `go build -o
 `$STREAMRIP_TOOL` at it. The rest of that directory is the library it uses;
 `./...` builds both.
 
+The same job is also done by the Rust engine (`streamrip-rs`), which takes
+`capture` in front of the same three arguments and brings its own login. It is
+asked at `$STREAMRIP_RS` when an install names it, else
+`/usr/local/lib/streamrip/streamrip-rs`, else
+`~/.local/share/streamrip/streamrip-rs`. Naming the engine is asking for it,
+even where the Go tool is there as well; otherwise the Go tool is the one, and
+the engine stands in on a machine that has no Go build at all.
+
 The tool takes and finishes each track in one pass, fast; streamrip hands it
 the track and the login, and says its progress.
 
-What it still needs is the audio key: one 744-byte state per file, kept in
-`~/.local/share/streamrip/keys`, which this build can read but not yet work out.
-Two routes were measured: the HTTPS `keymaster` answers `code 0, kind 1` for
-these accounts, and the Access Point's `Key` request comes back as command
-`0xad`, which is not the response librespot's protocol describes — so this is a
-gap in our request, not in Spotify's willingness. Until it is closed, a `direct`
-track ends at "no audio key for file …" and comes from YouTube Music instead.
-Naming a `SOLOIST_API_KEY` and the `soloist` backend is the working lossless
-path meanwhile. The login is
+What it needs is the audio key: one 744-byte state per file, kept in
+`~/.local/share/streamrip/keys`. A state there is a track that comes down with
+nothing playing, and the folder is the only place the engine looks first. Two
+server-side routes were measured and both stay closed: the HTTPS `keymaster`
+answers `code 0, kind 1` for these accounts, and the Access Point's `Key`
+request comes back as command `0xad`, which is not the response librespot's
+protocol describes — a gap in our request, not in Spotify's willingness. So the
+state cannot be asked for; it has to be picked up once, from a client that is
+running (see below), and after that it is a file on disk like any other.
+
+For a file that has no state yet, the engine takes it from the running client:
+it starts the track, walks the client's memory with the file's own ciphertext as
+the oracle, and — only if that finds nothing — catches the 24-byte key block the
+client builds at playback start with a breakpoint. That is why a `direct` track
+without a state and without a client ends at "no audio key for file …" (and,
+with `backend = "youtube"`, comes from YouTube Music instead). The client may be
+a flatpak or a native install; nothing in the engine depends on which, and on a
+native one no `pkexec` is involved. Naming a `SOLOIST_API_KEY` and the `soloist`
+backend is the working lossless path without any of this. The login is
 streamrip's too — `streamrip login spotify` also pairs the desktop role the
 lossless endpoints want, and the backend refreshes it itself.
 
@@ -173,7 +191,8 @@ The Spotify support borrows from a few projects. Thank you:
 - **[librespot](https://github.com/librespot-org/librespot)** (MIT), for the
   Access Point protocol: the packet layout of the audio-key request, the `0x49`
   pong and the credential re-login are taken from it (`docs/spotify-lossless.md`,
-  `internal/spot/audiokey.go` in gospot).
+  `internal/spot/audiokey.go` in gospot, which is archived under
+   `streamrip_drm_private/99_archive/gospot_2026-12-16`).
 - **[spotDL](https://github.com/spotDL/spotify-downloader)** (MIT), for the idea
   of taking the metadata from Spotify and the audio from YouTube Music, and of
   looking a track up by ISRC first and then scoring candidates by name, artist,
