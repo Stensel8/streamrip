@@ -5,6 +5,7 @@ upstream issues and pull requests.
 
 ## Unreleased
 
+- chore: the engine carries the app's version, so a release has one number instead of two
 - fix: the Nix package builds the engine, instead of naming the tool that is no longer in the tree
 - docs: the direct backend's pages say what a user has to know and point at the code for the rest; the engine's own notes and comments are cut to what a reader needs
 

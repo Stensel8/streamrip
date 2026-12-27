@@ -1,6 +1,6 @@
 [package]
 name = "streamrip-rs"
-version = "0.1.0"
+version = "2.9.4"
 edition = "2024"
 rust-version = "1.87"
 description = "Headless Spotify lossless ripper: key state, d-chain, keystream, FLAC trim"
