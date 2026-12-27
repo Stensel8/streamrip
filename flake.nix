@@ -57,22 +57,20 @@
       inherit (pythonSet.streamrip) version;
 
       # Playwright drives the Chromium below for the Qobuz and Deezer logins;
-      # yt-dlp reads YouTube with QuickJS-ng, as everywhere.
+      # yt-dlp reads YouTube with QuickJS-ng, as everywhere; curl is the engine's
+      # transport.
       venv = pythonSet.mkVirtualEnv "streamrip-env" workspace.deps.default;
-      runtimeTools = [ pkgs.ffmpeg-headless pkgs.quickjs-ng pkgs.chromium ];
+      runtimeTools = [ pkgs.ffmpeg-headless pkgs.quickjs-ng pkgs.chromium pkgs.curl ];
 
-      # The direct Spotify backend's tool: the Go in the tree, with no
-      # dependencies of its own. Built here, so the package fetches nothing at
-      # run time; the wrapper names it, which is also how the container does.
-      # It builds with nixpkgs' Go, which cannot fetch another toolchain in the
-      # sandbox; the image and the release pin the patch they build with.
-      rip = pkgs.buildGoModule {
-        pname = "streamrip-rip";
+      # The direct Spotify backend's tool: the engine in `engine/streamrip-rs`,
+      # with no dependencies of its own, built here so the package fetches
+      # nothing at run time. Its tests run in the sandbox, on the fixtures in the
+      # tree; the wrapper names the result, which is also how the container does.
+      engine = pkgs.rustPlatform.buildRustPackage {
+        pname = "streamrip-rs";
         inherit version;
-        src = ./streamrip/client/rip;
-        vendorHash = null;
-        subPackages = [ "cmd/streamrip" ];
-        ldflags = [ "-s" "-w" ];
+        src = ./engine/streamrip-rs;
+        cargoLock.lockFile = ./engine/streamrip-rs/Cargo.lock;
       };
 
       streamrip = pkgs.runCommand "streamrip-${version}" {
@@ -87,7 +85,7 @@
       } ''
         makeWrapper ${venv}/bin/streamrip $out/bin/streamrip \
           --prefix PATH : ${lib.makeBinPath runtimeTools} \
-          --set-default STREAMRIP_TOOL ${rip}/bin/streamrip
+          --set-default STREAMRIP_RS ${engine}/bin/streamrip-rs
       '';
 
       # Everything and the dev group: pytest and the rest.
@@ -133,7 +131,11 @@
           .mkEditablePyprojectOverlay { root = "$REPO_ROOT"; });
       devEnv = editableSet.mkVirtualEnv "streamrip-dev-env" workspace.deps.all;
     in {
-      packages.${system} = { default = streamrip; inherit streamrip; };
+      packages.${system} = {
+        default = streamrip;
+        inherit streamrip engine;
+        streamrip-rs = engine;
+      };
       checks.${system} = { inherit streamrip tests smoke; };
       devShells.${system}.default = pkgs.mkShell {
         packages = [ devEnv pkgs.uv ] ++ runtimeTools;
